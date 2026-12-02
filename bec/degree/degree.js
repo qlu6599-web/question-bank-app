@@ -14,7 +14,7 @@
   );
   const byId = new Map(beginnerQuestions.map(q => [q.id, q]));
   const storageKey = 'degree-study-v1';
-  let state = {history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
+  let state = {quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
   let storageFailed = false;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -70,6 +70,15 @@
     record.score = s.ids.filter(id => s.responses[id] === byId.get(id).answer).length;
     record.responses = {...s.responses};
   }
+  function languagePicker() {
+    const choices = [['zh','带中文'],['en','不带中文']];
+    return `<div class="degree-language" role="group" aria-label="练习语言">
+      <span class="degree-language-label">练习语言</span>
+      ${choices.map(([mode,label]) => action('set-language',label,
+        state.quizLanguage===mode?'is-current':'',
+        `data-index="${mode}" aria-pressed="${state.quizLanguage===mode}"`)).join('')}
+    </div>`;
+  }
   function beginner() {
     const date = day();
     const current = state.beginnerDays[date];
@@ -84,7 +93,8 @@
     return `<section class="degree-card degree-hero">
         <div class="degree-meta">学位英语 · 每日三题</div>
         <h1>零基础模式</h1>
-        <p>先看一句英文和一句中文。答完看这句话在问什么，以及正确答案为什么合适。</p>
+        <p>先选是否显示中文，再开始今天的 3 道题。答完可以看中文解析。</p>
+        ${languagePicker()}
         <div class="degree-actions">${action('beginner',completed?'复习今日三题':active?'继续今日三题':'开始今日 3 题','primary')}
         <a class="degree-vocab-link" href="#vocab">练习记词</a></div>
         <progress aria-label="零基础今日进度" max="${practiceSize}" value="${count}"></progress>
@@ -182,14 +192,31 @@
   function bilingual(en,zh,display='span') {
     return `<${display} class="degree-bilingual"><span lang="en">${esc(en)}</span><span class="degree-translation" lang="zh-CN">${esc(zh)}</span></${display}>`;
   }
-  function beginnerFeedback(q,answer) {
-    return `<div class="degree-feedback" role="status">
-      <strong>${answer === q.answer ? '答对了' : '这题再看一遍'} · 正确选项 ${letter(q.answer)}</strong>
+  function englishPrompt(q) {
+    if (q.prompt.startsWith('选一句打招呼')) return 'Choose the best greeting.';
+    if (q.prompt.startsWith('选一个词填空')) return 'Choose the word or phrase that fills the blank.';
+    if (q.prompt.startsWith('选词填空')) return 'Choose the word or phrase that connects the ideas.';
+    if (q.prompt.startsWith('选一句和原文')) return 'Choose the sentence with the same meaning.';
+    if (q.prompt.startsWith('看对话')) return 'Choose the best reply.';
+    return 'Read the text and choose the best answer.';
+  }
+  function beginnerFeedback(q,answer,showChinese) {
+    const correct = letter(q.answer);
+    const explanation = `
       ${bilingual(q.options[q.answer],q.optionsZh[q.answer],'p')}
       <h3>逐句看意思</h3>
       <ul class="degree-sentence-list">${q.lines.map(([en,zh]) => `<li>${bilingual(en,zh)}</li>`).join('')}</ul>
-      <h3>为什么选 ${letter(q.answer)}</h3>
-      <p>${esc(q.explain)}</p>
+      <h3>为什么选 ${correct}</h3>
+      <p>${esc(q.explain)}</p>`;
+    if (showChinese) {
+      return `<div class="degree-feedback" role="status">
+        <strong>${answer === q.answer ? '答对了' : '这题再看一遍'} · 正确选项 ${correct}</strong>
+        ${explanation}
+      </div>`;
+    }
+    return `<div class="degree-feedback">
+      <p role="status" lang="en"><strong>${answer === q.answer?'Correct.':'Review this one.'} Answer ${correct}.</strong> ${esc(q.options[q.answer])}</p>
+      <details><summary>查看中文解析</summary>${explanation}</details>
     </div>`;
   }
   function result(s) {
@@ -216,18 +243,21 @@
     const answer=s.responses[q.id];
     const isBeginner=s.mode==='beginner';
     const revealed=s.done || Number.isInteger(answer);
+    const showChinese=state.quizLanguage!=='en';
     const options=q.options.map((en,i)=>{
       const cls=revealed ? (i===q.answer?'choice-correct':i===answer?'choice-wrong':'') : '';
-      return action('answer',bilingual(`${letter(i)}. ${en}`,q.optionsZh[i]),cls,
+      const label = `${letter(i)}. ${en}`;
+      return action('answer',showChinese?bilingual(label,q.optionsZh[i]):`<span lang="en">${esc(label)}</span>`,cls,
         `data-index="${i}" aria-pressed="${i===answer}" ${revealed?'disabled':''}`);
     }).join('');
     const last=s.cursor===s.ids.length-1;
     return `<h1>${esc(s.name)}</h1>
       ${card(`<div class="degree-meta">${esc(q.kind)} · 进度 ${s.cursor+1} / ${s.ids.length}</div>
         <progress max="${s.ids.length}" value="${s.cursor+1}" aria-label="练习进度"></progress>
-        <h2 id="degree-question" tabindex="-1">${esc(q.prompt)}</h2>
-        <div class="degree-question-lines">${q.lines.map(([en,zh])=>bilingual(en,zh,'p')).join('')}</div>
-        <div class="degree-options">${options}</div>${revealed?beginnerFeedback(q,answer):''}
+        ${languagePicker()}
+        <h2 id="degree-question" tabindex="-1" lang="${showChinese?'zh-CN':'en'}">${esc(showChinese?q.prompt:englishPrompt(q))}</h2>
+        <div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p'):`<p class="degree-bilingual"><span lang="en">${esc(en)}</span></p>`).join('')}</div>
+        <div class="degree-options">${options}</div>${revealed?beginnerFeedback(q,answer,showChinese):''}
         <div class="degree-actions">
           ${action('prev','上一题','',s.cursor===0?'disabled':'')}
           ${last?'':action('next','下一题','primary',isBeginner&&!revealed?'disabled':'')}
@@ -261,6 +291,14 @@
     const {action:a,index,word}=button.dataset;
     const s=state.session;
     const q=s && byId.get(s.ids[s.cursor]);
+    if (a==='set-language') {
+      if (index===state.quizLanguage) return;
+      state.quizLanguage=index==='en'?'en':'zh';
+      save();
+      render();
+      main.querySelector('[data-action="set-language"][aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
     if (a.startsWith('vocab-')) { vocabulary.handle(a,word); return; }
     if (a==='beginner') { startBeginner(); return; }
     if (a==='wrong') { start('wrong',getWrong().slice(0,15)); return; }
