@@ -85,3 +85,7 @@
 .degree-hero .degree-language button {background:transparent;color:#fff;border-color:#89b3a1}
 .degree-hero .degree-language button.is-current {background:#dceee4;color:#123e2f}
 .degree-feedback details {margin:10px 0 0}
+
+.degree-round-size {display:inline-flex;align-items:center;gap:8px;font-size:.92rem;font-weight:650}
+.degree-round-size select {min-height:44px;padding:6px 12px;border:1px solid #a1b9ac;border-radius:10px;background:#fff;color:#203831}
+.degree-hero .degree-round-size select {border-color:#89b3a1}
