@@ -12,8 +12,18 @@
     }))
   );
   const byId = new Map(beginnerQuestions.map(q => [q.id, q]));
+  const bankKinds = [
+    ['communication','交际用语'], ['grammar','词汇与语法'], ['reading','阅读理解'],
+    ['cloze','语篇完形'], ['translation','英译汉'], ['writing','写作']
+  ];
+  const fullBank = [];
+  const bankBase = new URL('./bank/',document.currentScript.src);
+  window.DEGREE_BANK_PARTS = {};
+  let bankLoad;
+  let bankFailed = false;
+  let draftTimer;
   const storageKey = 'degree-study-v1';
-  let state = {quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
+  let state = {bankSize:10, quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
   let storageFailed = false;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -34,7 +44,7 @@
     state, today:day, questionIds:date => getBeginnerRecord(date).ids,
     words, wordInfo, esc, card, action, go, save, render
   });
-  const getWrong = () => beginnerQuestions.filter(q => state.history[q.id]?.status === 'wrong');
+  const getWrong = () => [...byId.values()].filter(q => state.history[q.id]?.status === 'wrong');
   const sessions = { beginner:'零基础练习', wrong:'错题重练' };
   function save() {
     try { localStorage.setItem(storageKey,JSON.stringify(state)); }
@@ -100,6 +110,77 @@
         `data-index="${mode}" aria-pressed="${state.quizLanguage===mode}"`)).join('')}
     </div>`;
   }
+  function loadBank() {
+    if (bankLoad || fullBank.length) return;
+    bankFailed=false;
+    bankLoad=Promise.all(bankKinds.map(([key])=>{
+      if (Array.isArray(window.DEGREE_BANK_PARTS[key])) return Promise.resolve();
+      return new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src=new URL(key+'.js?v=1',bankBase);
+        script.onload=resolve;
+        script.onerror=()=>{script.remove();reject(new Error(key));};
+        document.head.append(script);
+      });
+    })).then(()=>{
+      const questions=bankKinds.flatMap(([key])=>window.DEGREE_BANK_PARTS[key] || []);
+      if (questions.length!==631 || new Set(questions.map(q=>q.id)).size!==questions.length) {
+        for (const [key] of bankKinds) delete window.DEGREE_BANK_PARTS[key];
+        throw new Error('Invalid bank');
+      }
+      fullBank.push(...questions);
+      for (const q of fullBank) byId.set(q.id,q);
+    }).catch(()=>{bankFailed=true;}).finally(()=>{bankLoad=null;render();});
+  }
+  function bankStatus() {
+    return bankFailed ? card(`<h2>题库暂时没加载出来</h2><p>请检查网络后再试。</p>${action('load-bank','重新加载题库','primary')}`)
+      : card('<p role="status">正在打开完整题库…</p>');
+  }
+  function bankPage() {
+    if (!fullBank.length) {
+      if (!bankFailed) loadBank();
+      return '<h1>完整题库</h1>'+bankStatus();
+    }
+    const practiced=fullBank.filter(q=>state.history[q.id]).length;
+    return `<h1>学位英语完整题库</h1>
+      ${card(`<h2>631 道题 · 6 个题型</h2><p>按题型选练，已练 ${practiced} 题。题目保留原文，做完可看中文解析。</p>
+        <label class="degree-round-size">每轮题量<select data-bank-size>
+        ${Array.from({length:21},(_,i)=>`<option value="${i+1}" ${state.bankSize===i+1?'selected':''}>${i+1} 题</option>`).join('')}
+        </select></label>`)}
+      <div class="degree-grid">${bankKinds.map(([key,kind])=>{
+        const pool=fullBank.filter(q=>q.kind===kind);
+        return card(`<h2>${esc(kind)}</h2><p class="degree-meta">共 ${pool.length} 题 · 已练 ${pool.filter(q=>state.history[q.id]).length} 题</p>
+          ${action('start-bank',bankSession(key)?'继续练习':'开始练习','',`data-index="${key}"`)}`);
+      }).join('')}</div>
+      ${card(`<h2>学校样卷</h2><p>完整 71 题，含参考答案与解析。计时模拟为 120 分钟，主观题对照答案自评。</p>
+        <div class="degree-actions">${action('start-bank',bankSession('sample')?'继续逐题练':'样卷逐题练','', 'data-index="sample"')}
+        ${action('start-bank',bankSession('mock')?'继续模拟':'计时模拟','primary','data-index="mock"')}</div>`)}
+      <p class="degree-meta">零基础练习可以切换「带中文／不带中文」。完整题库的题干和选项按原文展示。</p>`;
+  }
+  function bankSession(key) {
+    const slot='bank:'+key;
+    const s=state.session;
+    return s && !s.done && sessionSlot(s)===slot ? s : state.parked[slot];
+  }
+  function startBank(key) {
+    const resume=bankSession(key);
+    if (resume) { openSession(resume); return; }
+    const kind=bankKinds.find(([id])=>id===key)?.[1];
+    const sample=key==='sample' || key==='mock';
+    if (!kind && !sample) return;
+    const pool=sample?fullBank.filter(q=>q.group==='学校样卷').sort((a,b)=>a.n-b.n):fullBank.filter(q=>q.kind===kind);
+    if (!sample) {
+      pool.sort((a,b)=>{
+        const left=state.history[a.id]; const right=state.history[b.id];
+        return (Boolean(left)-Boolean(right)) || (a.group==='学校样卷')-(b.group==='学校样卷')
+          || (left?.at || 0)-(right?.at || 0);
+      });
+    }
+    const size=sample?pool.length:Math.min(21,Math.max(1,Number(state.bankSize) || 10));
+    const name=key==='mock'?'学校样卷 · 计时模拟':sample?'学校样卷 · 逐题练习':kind+'专项';
+    openSession({mode:'bank',bankKey:key,name,ids:pool.slice(0,size).map(q=>q.id),cursor:0,
+      responses:{},shown:{},done:false,started:Date.now()});
+  }
   function beginner() {
     const date = day();
     const current = state.beginnerDays[date];
@@ -123,7 +204,7 @@
           : rounds.length?action('more-beginner','继续练新一轮','primary')
           : action('beginner',`开始今日 ${quizSize(level)} 题`,'primary')}
         ${rounds.length&&!pending?action('beginner','查看上一轮结果','secondary'):''}
-        <a class="degree-vocab-link" href="#vocab">练习记词</a></div>
+        <a class="degree-vocab-link" href="#vocab">练习记词</a><a class="degree-vocab-link" href="#bank">刷完整题库</a></div>
         ${pending?`<progress aria-label="本轮练习进度" max="${active.ids.length}" value="${count}"></progress>`:''}
         <div class="degree-meta">今天已完成 ${total} 题${pending?` · 本轮已答 ${count} / ${active.ids.length} 题`:''} · ${esc(title)}</div>
       </section>
@@ -162,6 +243,7 @@
     return mode === 'beginner';
   }
   function sessionSlot(s) {
+    if (s.mode==='bank') return 'bank:'+s.bankKey;
     return dateScoped(s.mode) ? s.mode+':'+s.date : s.mode;
   }
   function parkedSession(mode) {
@@ -188,15 +270,19 @@
   }
   function start(mode,deck,name) {
     if (!deck.length) return;
-    openSession({mode,name:name || sessions[mode],date:day(),ids:deck.map(q => q.id),cursor:0,responses:{},shown:{},done:false,started:Date.now()});
+    openSession({mode,name:name || sessions[mode],date:day(),ids:deck.map(q => q.id),cursor:0,responses:{},shown:{},done:false});
   }
   function report(q, response, status) {
     const previous = state.history[q.id];
     state.history[q.id] = {status,attempts:(previous?.attempts || 0)+1,at:Date.now(),response};
   }
   function review() {
+    if (!fullBank.length && Object.keys(state.history).some(id=>!byId.has(id) && state.history[id].status==='wrong')) {
+      if (!bankFailed) loadBank();
+      return '<h1>错题本</h1>'+bankStatus();
+    }
     const wrong = getWrong();
-    return `<h1>错题本</h1>${card(wrong.length ? `<h2>待重做 ${wrong.length} 题</h2><p>重做对后会自动移出待重做列表。主观题可对照答案后标记。</p>${action('wrong','开始重练','primary')}
+    return `<h1>错题本</h1>${card(wrong.length ? `<h2>待重做 ${wrong.length} 题</h2><p>重做对后会自动移出待重做列表。英译汉和写作可以对照参考后自评。</p>${action('wrong','开始重练','primary')}
     <ul class="degree-materials">${wrong.map(q => `<li><strong>${esc(q.kind)}</strong> · ${esc(q.group)} 第 ${q.n} 题<br>${esc(q.stem)}</li>`).join('')}</ul>` : '<h2>目前没有待重做的题</h2><p>练习时答错的题会自动出现在这里。</p><a href="#beginner">去做今日练习</a>')}`;
   }
   function wordRows(list) {
@@ -256,61 +342,141 @@
       <details><summary>查看中文解析</summary>${explanation}</details>
     </div>`;
   }
+  function bankFeedback(q,answer,s) {
+    if (q.options) {
+      const label = letter(q.answer)+'. '+q.options[q.answer];
+      return `<div class="degree-feedback" role="status">
+        <strong>${answer===q.answer?'答对了':answer===undefined?'未作答':'这题再看一遍'} · 正确选项</strong>
+        <p lang="en">${esc(label)}</p><p>${esc(q.explain)}</p>
+      </div>`;
+    }
+    const verdict=s.shown?.[q.id];
+    return `<section class="degree-feedback">
+      <h3>${esc(q.referenceLabel || (q.kind==='写作'?'参考范文':'参考译文'))}</h3>
+      ${q.reference?`<p class="degree-reference">${esc(q.reference)}</p>`:''}
+      <p>${esc(q.explain)}</p>
+      <div class="degree-actions">
+        ${action('judge-good',verdict==='good'?'已标记理解':'我理解了',verdict==='good'?'primary':'')}
+        ${action('judge-wrong',verdict==='wrong'?'已放进错题本':'需要重做',verdict==='wrong'?'primary':'')}
+      </div></section>`;
+  }
+  function attemptedQuestion(s,id) {
+    const answer=s.responses[id];
+    return Number.isInteger(answer) || (typeof answer==='string' && Boolean(answer.trim())) || Boolean(s.shown?.[id]);
+  }
   function result(s) {
-    const attempted = s.ids.filter(id => Number.isInteger(s.responses[id]));
-    const correct = attempted.filter(id => s.responses[id] === byId.get(id).answer);
+    const attempted = s.ids.filter(id => attemptedQuestion(s,id));
+    const objective=attempted.filter(id=>byId.get(id).options);
+    const correct = objective.filter(id => s.responses[id] === byId.get(id).answer);
     const isBeginner = s.mode === 'beginner';
-    return `<h1>${isBeginner?'本轮练习结果':'错题重练结果'}</h1>
-      ${card(`<h2>答对 ${correct.length} / ${attempted.length} 题</h2>
-      <p>已作答 ${attempted.length} / ${s.ids.length} 题。</p>
+    const isMock=s.mode==='bank' && s.bankKey==='mock';
+    const heading = isMock?'学校样卷成绩':isBeginner?'本轮练习结果':s.mode==='wrong'?'错题重练结果':'专项练习结果';
+    const scores = {阅读理解:2};
+    const score = isMock ? `客观题 ${correct.reduce((sum,id)=>sum+(scores[byId.get(id).kind] || 1),0)} / 80 分`
+      : objective.length ? `答对 ${correct.length} / ${objective.length} 题` : '已完成本轮';
+    return `<h1>${heading}</h1>
+      ${card(`<h2>${score}</h2>
+      <p>已作答或自评 ${attempted.length} / ${s.ids.length} 题。${isMock?' 英译汉和写作共 20 分，可对照参考答案自评。':''}</p>
       ${isBeginner?`<div class="degree-actions">${sizePicker(byId.get(s.ids[0]).level,'下轮题量')}
         ${action('more-beginner','继续练新一轮','primary')}</div>`:''}
-      <div class="degree-actions"><a class="chip degree-vocab-cta" href="#vocab">记今天的词</a>
-      <a class="chip" href="#beginner">回到今日</a><a class="chip" href="#review">去错题本</a></div>`)}
+      <div class="degree-actions">${isBeginner?'<a class="chip degree-vocab-cta" href="#vocab">记今天的词</a>':''}
+      <a class="chip" href="#${isBeginner?'beginner':'bank'}">${isBeginner?'回到今日':'回到完整题库'}</a>
+      ${isBeginner?'<a class="chip" href="#bank">继续刷别的题型</a>':''}
+      <a class="chip" href="#review">去错题本</a></div>`)}
       ${card(`<h2>查看答案和解析</h2><ul class="degree-materials">${s.ids.map((id,i)=>{
         const q=byId.get(id);
         const answer=s.responses[id];
-        const outcome=answer===q.answer?'正确':answer===undefined?'未答':'错误';
+        const outcome=q.options?(answer===q.answer?'正确':answer===undefined?'未答':'错误'):(attemptedQuestion(s,id)?'可对照自评':'未答');
         return `<li>${action('inspect',`第 ${i+1} 题 · ${esc(q.kind)} · ${outcome}`,'',`data-index="${i}"`)}</li>`;
       }).join('')}</ul>`)}`;
+  }
+  function renderPassage(q) {
+    if (!q.context) return '';
+    const raw=esc(q.context);
+    const text=q.kind==='语篇完形'?raw.replaceAll('['+q.n+']',`<mark>[${q.n}]</mark>`):raw;
+    const open=q.kind==='阅读理解'||q.kind==='语篇完形';
+    return `<details class="degree-passage" ${open?'open':''}><summary>查看原文</summary><p lang="en">${text}</p></details>`;
   }
   function quiz() {
     const s=state.session;
     if (!s) return '<h1>练习</h1><p><a href="#beginner">从今日练习开始</a></p>';
+    if (s.ids.some(id=>!byId.has(id))) {
+      if (!bankFailed) loadBank();
+      return '<h1>继续练习</h1>'+bankStatus();
+    }
     if (s.done && !s.inspect) return result(s);
     const q=byId.get(s.ids[s.cursor]);
     const answer=s.responses[q.id];
     const isBeginner=s.mode==='beginner';
-    const revealed=s.done || Number.isInteger(answer);
-    const showChinese=state.quizLanguage!=='en';
-    const options=q.options.map((en,i)=>{
-      const cls=revealed ? (i===q.answer?'choice-correct':i===answer?'choice-wrong':'') : '';
+    const timed=s.mode==='bank' && s.bankKey==='mock' && !s.done;
+    const revealed=s.done || (!timed && (q.options ? Number.isInteger(answer) : Boolean(s.shown?.[q.id])));
+    const showChinese=q.beginner && state.quizLanguage!=='en';
+    const options=q.options?`<div class="degree-options ${q.options.length>4?'bank':''}">${q.options.map((en,i)=>{
+      const cls=revealed ? (i===q.answer?'choice-correct':i===answer?'choice-wrong':'') : i===answer?'choice-selected':'';
       const label = `${letter(i)}. ${en}`;
       return action('answer',showChinese?bilingual(label,q.optionsZh[i]):`<span lang="en">${esc(label)}</span>`,cls,
         `data-index="${i}" aria-pressed="${i===answer}" ${revealed?'disabled':''}`);
-    }).join('');
+    }).join('')}</div>`:`<label for="degree-response"><strong>${q.kind==='写作'?'英文草稿':'我的译文'}</strong></label>
+      <textarea id="degree-response" maxlength="20000" ${s.done?'readonly':''}>${esc(answer)}</textarea>
+      ${q.kind==='写作'?'<p class="degree-meta" id="degree-wordcount"></p>':''}
+      ${!timed&&!revealed?action('reveal',q.kind==='写作'?'查看参考范文':'查看参考译文'):''}`;
+    const title=q.beginner?(showChinese?q.prompt:englishPrompt(q)):q.stem;
+    const lines=q.beginner?`<div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p'):`<p class="degree-bilingual"><span lang="en">${esc(en)}</span></p>`).join('')}</div>`:renderPassage(q);
     const last=s.cursor===s.ids.length-1;
+    const ready=!isBeginner || s.ids.every(id=>Number.isInteger(s.responses[id]));
+    const finishLabel=timed?'交卷':last?'看本轮结果':'结束本轮';
     return `<h1>${esc(s.name)}</h1>
-      ${card(`<div class="degree-meta">${esc(q.kind)} · 进度 ${s.cursor+1} / ${s.ids.length}</div>
+      ${card(`<div class="degree-meta">${esc(q.kind)} · 进度 ${s.cursor+1} / ${s.ids.length}${q.beginner?'':` · ${esc(q.group)}第 ${q.n} 题`}</div>
+        ${timed?'<p class="degree-meta" id="degree-clock"></p>':''}
         <progress max="${s.ids.length}" value="${s.cursor+1}" aria-label="练习进度"></progress>
-        ${languagePicker()}
-        <h2 id="degree-question" tabindex="-1" lang="${showChinese?'zh-CN':'en'}">${esc(showChinese?q.prompt:englishPrompt(q))}</h2>
-        <div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p'):`<p class="degree-bilingual"><span lang="en">${esc(en)}</span></p>`).join('')}</div>
-        <div class="degree-options">${options}</div>${revealed?beginnerFeedback(q,answer,showChinese):''}
+        ${q.beginner?languagePicker():''}
+        <h2 id="degree-question" tabindex="-1" lang="${showChinese||/[㐀-鿿]/.test(title)?'zh-CN':'en'}">${esc(title)}</h2>
+        ${lines}${options}${revealed?(q.beginner?beginnerFeedback(q,answer,showChinese):bankFeedback(q,answer,s)):''}
         <div class="degree-actions">
           ${action('prev','上一题','',s.cursor===0?'disabled':'')}
           ${last?'':action('next','下一题','primary',isBeginner&&!revealed?'disabled':'')}
-          ${s.done?action('results','返回本轮结果'):last||!isBeginner?action('finish',last?'看本轮结果':'结束本轮',last?'primary':'',isBeginner&&!revealed?'disabled':''):''}
+          ${s.done?action('results','返回本轮结果'):last||!isBeginner?action('finish',finishLabel,last?'primary':'',ready?'':'disabled'):''}
         </div>`)}`;
+  }
+  function updateDraftCount() {
+    const label=main.querySelector('#degree-wordcount');
+    if (!label) return;
+    const value=main.querySelector('#degree-response').value;
+    const count=(value.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) || []).length;
+    label.textContent=`约 ${count} 个英文词`;
+  }
+  function finishSession(s) {
+    if (s.mode==='bank' && s.bankKey==='mock') {
+      for (const id of s.ids) {
+        const q=byId.get(id);
+        const answer=s.responses[id];
+        if (q.options && Number.isInteger(answer)) report(q,answer,answer===q.answer?'good':'wrong');
+      }
+    }
+    s.done=true;
+    s.inspect=false;
+    save();
+    render();
+    main.querySelector('h1')?.scrollIntoView({block:'start'});
+  }
+  function updateClock() {
+    const clock=main.querySelector('#degree-clock');
+    if (!clock) return;
+    const s=state.session;
+    const remaining=Math.max(0,7200-Math.floor((Date.now()-s.started)/1000));
+    if (!remaining) { finishSession(s); return; }
+    clock.textContent=`剩余 ${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
   }
   function render() {
     const page=route();
-    const views={beginner,review,words:wordView,vocab:vocabulary.view,quiz};
+    const views={beginner,bank:bankPage,review,words:wordView,vocab:vocabulary.view,quiz};
     document.querySelectorAll('.degree-nav a').forEach(a=>{
       if (a.getAttribute('href') === '#'+page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     });
     main.innerHTML=(views[page] || beginner)()+(storageFailed ? '<p class="degree-meta" role="status">当前浏览器无法保存进度，本次练习记录只会保留到页面关闭。</p>' : '');
+    updateDraftCount();
+    updateClock();
     if (focusOnQuestion) {
       document.querySelector('#degree-question')?.focus();
       focusOnQuestion=false;
@@ -321,9 +487,19 @@
       wordSearch=e.target.value;
       wordLimit=40;
       document.querySelector('#degree-results').innerHTML=searchResult();
+    } else if (e.target.id==='degree-response' && state.session && !state.session.done) {
+      state.session.responses[state.session.ids[state.session.cursor]]=e.target.value;
+      updateDraftCount();
+      clearTimeout(draftTimer);
+      draftTimer=setTimeout(save,200);
     }
   });
   main.addEventListener('change',e=>{
+    if (e.target.matches('[data-bank-size]')) {
+      state.bankSize=Number(e.target.value);
+      save();
+      return;
+    }
     if (!e.target.matches('[data-quiz-size]')) return;
     state.quizSize=Number(e.target.value);
     save();
@@ -345,6 +521,8 @@
       main.querySelector('[data-action="set-language"][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
+    if (a==='load-bank') { loadBank(); render(); return; }
+    if (a==='start-bank') { startBank(index); return; }
     if (a.startsWith('vocab-')) { vocabulary.handle(a,word); return; }
     if (a==='beginner' || a==='more-beginner') {
       startBeginner(a==='more-beginner');
@@ -364,11 +542,19 @@
       return;
     }
     if (!s || !q) return;
-    if (a==='answer' && !s.done && s.responses[q.id]===undefined) {
+    const timed=s.mode==='bank' && s.bankKey==='mock' && !s.done;
+    if (a==='answer' && !s.done && (timed || s.responses[q.id]===undefined)) {
       const n=Number(index);
       s.responses[q.id]=n;
-      report(q,n,n===q.answer?'good':'wrong');
+      if (!timed) report(q,n,n===q.answer?'good':'wrong');
       recordBeginnerSession(s);
+    } else if (a==='reveal') {
+      (s.shown ??= {})[q.id]='seen';
+      if (s.responses[q.id]?.trim()) report(q,s.responses[q.id],'seen');
+    } else if (a==='judge-good' || a==='judge-wrong') {
+      const verdict=a==='judge-good'?'good':'wrong';
+      if (s.shown?.[q.id]!==verdict) report(q,s.responses[q.id] || '',verdict);
+      (s.shown ??= {})[q.id]=verdict;
     } else if (a==='prev' || a==='next') {
       s.cursor=Math.min(s.ids.length-1,Math.max(0,s.cursor+(a==='next'?1:-1)));
       focusOnQuestion=true;
@@ -380,12 +566,17 @@
       s.inspect=false;
     } else if (a==='finish') {
       if (s.mode==='beginner' && !s.ids.every(id => Number.isInteger(s.responses[id]))) return;
-      s.done=true;
-      s.inspect=false;
+      if (timed) {
+        const unanswered=s.ids.filter(id=>!attemptedQuestion(s,id)).length;
+        if (unanswered && !window.confirm(`还有 ${unanswered} 题未答，确定交卷？`)) return;
+      }
+      finishSession(s);
+      return;
     }
     save();
     render();
   });
   window.addEventListener('hashchange',render);
+  setInterval(updateClock,1000);
   render();
 })();

@@ -2,7 +2,7 @@
 .degree-shell {width:min(100% - 32px,780px);margin:auto;padding-bottom:44px}
 .degree-top {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0 10px}
 .degree-brand {font-weight:800;letter-spacing:.04em}
-.degree-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 20px;background:white;padding:5px;border:1px solid #cfddd3;border-radius:16px}
+.degree-nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 0 20px;background:white;padding:5px;border:1px solid #cfddd3;border-radius:16px}
 .degree-nav a {text-align:center;display:block;min-height:44px;padding:8px 1px;text-decoration:none;border-radius:10px;font-weight:650}
 .degree-nav a[aria-current] {background:#dceee4;color:#174b37}
 .degree h1,.degree h2,.degree h3 {line-height:1.25;margin:0 0 10px}
