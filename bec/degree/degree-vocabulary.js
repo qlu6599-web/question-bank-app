@@ -3,8 +3,8 @@
 window.createDegreeVocabulary = ({
   state, today, questionIds, words, wordInfo, esc, card, action, go, save, render
 }) => {
-  const reviewLimit = 6;
-  const newLimit = 3;
+  const roundSizes = [10, 20, 30, 50];
+  const defaultRoundSize = 20;
   const intervals = [1, 3, 7, 14, 30];
   const data = state.vocabulary;
   const catalog = new Map();
@@ -20,12 +20,26 @@ window.createDegreeVocabulary = ({
   for (const word of words) {
     const key = keyFor(word);
     const info = wordInfo[word.toLowerCase()];
-    if (!catalog.has(key) && info?.zh?.trim()) {
-      catalog.set(key,{en:word,zh:info.zh,ipa:info.ipa});
-    }
+    if (!info?.zh?.trim()) continue;
+    const curated = catalog.get(key);
+    catalog.set(key,{en:word,zh:info.zh,...curated,ipa:curated?.ipa || info.ipa});
   }
-  const curatedKeys = [...questionWords.values()];
-  const pool = [...catalog.keys()];
+  const pool = words.map(keyFor).filter(key => catalog.has(key));
+  const roundSize = () => roundSizes.includes(data.roundSize) ? data.roundSize : defaultRoundSize;
+  const hasPractice = date => dueKeys(date).length > 0 || pool.some(key => !Object.hasOwn(data.progress,key));
+
+  function roundSizePicker() {
+    return `<label class="degree-round-size">每轮词量<select data-vocab-size>
+      ${roundSizes.map(size => `<option value="${size}" ${size===roundSize()?'selected':''}>${size} 词</option>`).join('')}
+      </select></label>`;
+  }
+
+  function setRoundSize(value) {
+    const size = Number(value);
+    if (!roundSizes.includes(size)) return;
+    data.roundSize = size;
+    save();
+  }
   function dueKeys(date) {
     return Object.entries(data.progress)
       .filter(([key,progress]) => progress.due <= date && catalog.has(key))
@@ -33,10 +47,13 @@ window.createDegreeVocabulary = ({
       .map(([key]) => key);
   }
   function buildSession(date) {
-    const due = dueKeys(date).slice(0,reviewLimit);
+    const limit = roundSize();
+    const due = dueKeys(date).slice(0,limit);
     const linked = questionIds(date).map(id => questionWords.get(id)).filter(Boolean);
-    const candidates = new Set([...data.saved,...linked,...curatedKeys,...pool]);
-    const fresh = [...candidates].filter(key => catalog.has(key) && !data.progress[key]).slice(0,newLimit);
+    const candidates = new Set([...data.saved,...linked,...pool]);
+    const fresh = [...candidates]
+      .filter(key => catalog.has(key) && !Object.hasOwn(data.progress,key))
+      .slice(0,limit-due.length);
     return {
       date,
       items:[...due.map(key => ({key, fresh:false})), ...fresh.map(key => ({key, fresh:true}))],
@@ -60,9 +77,9 @@ window.createDegreeVocabulary = ({
     const queued = data.saved.filter(key => !Object.hasOwn(data.progress,key)).length;
     return `<section class="degree-card degree-hero">
       <h1>记住学位英语词汇</h1>
-      <p>每天先复习最多 6 个到期旧词，再学最多 3 个新词。练习时只看中文，试着说出英文。</p>
-      <div class="degree-actions">${action('vocab-start','开始今日记词','primary')}</div>
-      <div class="degree-meta">到期 ${due} 个 · 已学 ${total} 个${queued?` · 待学自选词 ${queued} 个`:''}</div>
+      <p>先复习到期旧词，再从词库自动补入新词。练习时只看中文，试着说出英文。</p>
+      <div class="degree-actions">${roundSizePicker()}${action('vocab-start','开始今日记词','primary')}</div>
+      <div class="degree-meta">词库 ${words.length.toLocaleString('zh-CN')} 词 · 到期 ${due} 个 · 已学 ${total} 个${queued?` · 待学自选词 ${queued} 个`:''}</div>
     </section>${card(`<h2>每个词怎么练</h2>
       <ol class="degree-path-list"><li>读英文和中文词义。有例句时，连着句子一起读。</li><li>盖住英文，只看中文，开口说出英文。</li><li>翻卡核对。想不起来，明天再练。能想起来，就过几天再考一次。</li></ol>
       <p>先学今天题里的常用表达。也可以在词库挑词加入记词。</p><a href="#words">去词库选词</a>`) }`;
@@ -79,9 +96,13 @@ window.createDegreeVocabulary = ({
     const right = s.ratings.filter(Boolean).length;
     const pending = dueKeys(s.date).length;
     if (!s.items.length) return `<h1>记住学位英语词汇</h1>${card('<h2>今天没有待练的词</h2><p>下次到了复习时间再来。</p><a href="#words">浏览词库</a>')}`;
-    return `<h1>今日记词完成</h1>${card(`<h2>本轮想起 ${right} / ${s.items.length} 个</h2>
+    const nextRound = hasPractice(s.date)
+      ? `<div class="degree-actions">${roundSizePicker()}${action('vocab-start','继续下一轮','primary')}</div>`
+      : '';
+    return `<h1>本轮记词完成</h1>${card(`<h2>本轮想起 ${right} / ${s.items.length} 个</h2>
       <p>${s.items.length-right ? `${s.items.length-right} 个没想起来的词已安排到明天。` : '这轮都想起来了。系统已排好下次复习。'}</p>
       ${pending ? `<p class="degree-meta">还有 ${pending} 个到期的旧词，后面的练习会优先安排。</p>` : ''}
+      ${nextRound}
       <ul class="degree-materials">${s.items.map(({key},i)=>{
         const w = catalog.get(key);
         return `<li><strong lang="en">${esc(w.en)}</strong> · ${esc(w.zh)}<br>
@@ -110,7 +131,8 @@ window.createDegreeVocabulary = ({
       const key = keyFor(word);
       if (catalog.has(key) && !data.saved.includes(key) && !Object.hasOwn(data.progress,key)) data.saved.push(key);
     } else if (name === 'vocab-start') {
-      data.session = activeSession() || buildSession(today());
+      const session = activeSession();
+      if (!session || session.cursor >= session.items.length) data.session = buildSession(today());
     } else {
       const s = activeSession();
       if (!s || s.cursor >= s.items.length) return;
@@ -131,6 +153,6 @@ window.createDegreeVocabulary = ({
     if (name === 'vocab-start') go('vocab');
     else render();
   }
-  return {view, handle, addControl};
+  return {view, handle, addControl, setRoundSize};
 };
 

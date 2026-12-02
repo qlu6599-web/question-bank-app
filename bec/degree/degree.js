@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const {words, wordInfo} = window.DEGREE_DATA;
+  const {words} = window.DEGREE_DATA;
+  const wordInfo = {...window.DEGREE_DATA.wordInfo, ...window.DEGREE_WORD_SUPPLEMENTS};
   const main = document.querySelector('#degree-main');
   const beginnerStages = window.DEGREE_BEGINNER;
   const defaultQuizSize = 3;
@@ -307,8 +308,8 @@
     const todays = Array.from({length:10},(_,i)=>words[(start+i)%words.length]);
     const marked = Object.keys(state.savedWords).filter(w=>state.savedWords[w]);
     return `<h1>学位英语词库</h1>
-    ${card('<h2>记词和复习</h2><p>在有中文词义的条目点「加入记词」，系统会把它放进后续练习。</p><a class="chip" href="#vocab">打开今日记词</a>')}
-    ${card(`<label for="degree-search"><strong>查找附件中的 ${words.length.toLocaleString('zh-CN')} 个词</strong></label><input id="degree-search" type="search" value="${esc(wordSearch)}" placeholder="输入英文单词或短语" autocomplete="off"><div id="degree-results">${searchResult()}</div><p class="degree-meta">词目来自附件。已有释义沿用原学习系统；部分词条只有原始拼写。</p>`)}
+    ${card('<h2>记词和复习</h2><p>词库里的词会自动安排进记词。点「加入记词」可以优先练这个词。</p><a class="chip" href="#vocab">打开今日记词</a>')}
+    ${card(`<label for="degree-search"><strong>查找附件中的 ${words.length.toLocaleString('zh-CN')} 个词</strong></label><input id="degree-search" type="search" value="${esc(wordSearch)}" placeholder="输入英文单词或短语" autocomplete="off"><div id="degree-results">${searchResult()}</div><p class="degree-meta">可搜索英文单词或短语，查看中文释义并点读。</p>`)}
     ${card(`<h2>今日 10 词</h2><ul class="degree-words">${wordRows(todays)}</ul>`)}
     ${marked.length ? card(`<h2>已标记 ${marked.length} 词</h2><ul class="degree-words">${wordRows(marked)}</ul>`) : ''}`;
   }
@@ -495,6 +496,10 @@
     }
   });
   main.addEventListener('change',e=>{
+    if (e.target.matches('[data-vocab-size]')) {
+      vocabulary.setRoundSize(e.target.value);
+      return;
+    }
     if (e.target.matches('[data-bank-size]')) {
       state.bankSize=Number(e.target.value);
       save();
