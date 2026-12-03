@@ -139,7 +139,7 @@
       ['DEGREE_DATA','degree-words.js'],
       ['DEGREE_WORD_SUPPLEMENTS','degree-words-zh.js'],
       ['DEGREE_VOCABULARY','degree-vocabulary-data.js'],
-      ['createDegreeVocabulary','degree-vocabulary.js?v=6']
+      ['createDegreeVocabulary','degree-vocabulary.js?v=7']
     ];
     vocabularyLoad=Promise.all(dependencies.map(([global,path])=>
       window[global]?Promise.resolve():loadScript(path,retry)
@@ -527,6 +527,7 @@
     }
   }
   main.addEventListener('input',e=>{
+    if (e.target.matches('[data-vocab-size]')) e.target.setCustomValidity('');
     if (e.target.id==='degree-search') {
       wordSearch=e.target.value;
       wordLimit=40;

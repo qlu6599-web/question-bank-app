@@ -7,7 +7,7 @@
 <title>学位英语备考 · 每天一点英语</title>
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="./mobile.css">
-<link rel="stylesheet" href="./degree.css?v=4">
+<link rel="stylesheet" href="./degree.css?v=5">
 </head>
 <body class="degree">
 <div class="degree-shell">
@@ -19,7 +19,7 @@
   <section class="degree-card" id="degree-startup">
     <h1>学位英语备考</h1>
     <p id="degree-startup-status" role="status">正在打开学习页面…</p>
-    <div class="degree-actions"><a class="chip" href="?refresh=6#beginner">重新打开</a><a class="chip" href="../">返回 BEC</a></div>
+    <div class="degree-actions"><a class="chip" href="?refresh=8#beginner">重新打开</a><a class="chip" href="../">返回 BEC</a></div>
   </section>
 </main>
 </div>
@@ -259,7 +259,7 @@ window.DEGREE_BEGINNER = [
       ['DEGREE_DATA','degree-words.js'],
       ['DEGREE_WORD_SUPPLEMENTS','degree-words-zh.js'],
       ['DEGREE_VOCABULARY','degree-vocabulary-data.js'],
-      ['createDegreeVocabulary','degree-vocabulary.js?v=6']
+      ['createDegreeVocabulary','degree-vocabulary.js?v=7']
     ];
     vocabularyLoad=Promise.all(dependencies.map(([global,path])=>
       window[global]?Promise.resolve():loadScript(path,retry)
@@ -647,6 +647,7 @@ window.DEGREE_BEGINNER = [
     }
   }
   main.addEventListener('input',e=>{
+    if (e.target.matches('[data-vocab-size]')) e.target.setCustomValidity('');
     if (e.target.id==='degree-search') {
       wordSearch=e.target.value;
       wordLimit=40;
