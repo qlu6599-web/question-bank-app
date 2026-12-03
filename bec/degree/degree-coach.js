@@ -4,6 +4,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
   const data=state.coach;
   const modes=[['guided','带辅助'],['solo','独立练习']];
   const kinds=[['phrases','短语和句子'],['words','单词拼写']];
+  const phases=[['learn','拆解'],['listen','听读'],['build','拼一拼'],['write','写一遍']];
   const normalize=text=>text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9'\s]/g,' ').trim().replace(/\s+/g,' ');
   const currentKey=()=>data.mode+':'+data.kind;
   const phraseLessons=[...base.phrases,...extras];
@@ -17,6 +18,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
   let wordsLoad;
   let wordsFailed=false;
   let search='';
+  let revealedSession;
   const lessons=()=>data.kind==='phrases'?phraseLessons:wordLessons;
   const orderFor=()=>data.kind==='phrases'?phraseOrder:wordOrder;
   const starter='a i am is are you we he she it me my your they be do go come see say get have can will at in on to from for of by with and or but not yes no this that what when where who how now here there day time work home school book pen desk bag bus car tea milk water eat drink walk read write speak hear listen help call talk look want like need take give make know learn study live play open close start stop good bad new old big small long short hot cold happy sorry today name friend teacher student morning night week month year money cheap price room shop food lunch dinner meet visit office phone thanks please wait buy train hotel class test easy hard early late after before'.split(' ');
@@ -81,9 +83,28 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       `<li><strong lang="en">${esc(en)}</strong>${zh?`<span>${esc(zh)}</span>`:''}</li>`).join('')}</ul>`;
   }
   function steps(phase) {
-    const names=[['learn','拆解'],['listen','听读'],['build','拼一拼'],['write','写一遍']];
-    return `<ol class="degree-coach-steps" aria-label="学习步骤">${names.map(([key,label])=>
-      `<li${key===phase?' aria-current="step"':''}>${label}</li>`).join('')}</ol>`;
+    return `<ol class="degree-coach-steps" aria-label="学习步骤">${phases.map(([key,label])=>
+      `<li>${action('coach-phase',label,'',`data-index="${key}" ${key===phase?'aria-current="step"':''}`)}</li>`).join('')}</ol>`;
+  }
+  function changePhase(s,phase) {
+    if (s.phase===phase) return;
+    const feedback=s.phaseFeedback || (s.phaseFeedback={});
+    feedback[s.phase]=s.feedback;
+    s.phase=phase;
+    s.feedback=feedback[phase] || '';
+    revealedSession=undefined;
+  }
+  function prompt(s,q,guided) {
+    const canReveal=guided && (s.phase==='build' || s.phase==='write');
+    const visible=canReveal && revealedSession===s;
+    const label=visible?'收起答案':'显示答案';
+    const eye='<span class="degree-coach-eye-icon" aria-hidden="true"></span>';
+    return `<div class="degree-coach-prompt-row">
+      <h2 class="degree-coach-prompt">${esc(q.zh)}</h2>
+      ${canReveal?action('coach-reveal',eye,'degree-coach-eye',
+        `id="degree-coach-reveal" aria-label="${label}" title="${label}" aria-expanded="${visible}" aria-controls="degree-coach-preview"`):''}
+      </div>
+      ${canReveal?`<p id="degree-coach-preview" class="degree-coach-tip" ${visible?'':'hidden'}>参考答案 <strong lang="en">${esc(q.answer)}</strong></p>`:''}`;
   }
   function wordTiles(s,q) {
     const name=data.kind==='words'?'拼写块':'英文词块';
@@ -145,7 +166,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     const list=lessons();
     const guided=data.mode==='guided';
     const done=(data.completed[key] || []).length;
-    const intro=guided?'先拆开学习和听读，再点击词块拼写。最后可以试着自己写。':'先看中文，自己写英文。提交后看参考答案和讲解。';
+    const intro=guided?'可以点击任一步骤。拼写或手写时，点小眼睛看答案。':'先看中文，自己写英文。提交后看参考答案和讲解。';
     const selectors=card(`${choose('练习模式','coach-mode',modes,data.mode)}
       ${choose('练习内容','coach-kind',kinds,data.kind)}
       <p class="degree-meta">${intro}</p>`);
@@ -166,7 +187,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
         const position=sequence?sequence.indexOf(s.index):s.index;
         return card(`${guided?steps(s.phase):''}
           <div class="degree-meta">第 ${position+1} / ${list.length} 条 · 本模式已完成 ${done} 条</div>
-          <h2 class="degree-coach-prompt">${esc(q.zh)}</h2>
+          ${prompt(s,q,guided)}
           ${guided?guidedBody(s,q):typed(s,q,false)}`);
       })():card(`<h2>${guided?'开始带辅助学习':'开始独立练习'}</h2>
         <p>共 ${list.length.toLocaleString('zh-CN')} 条，按由易到难的顺序开始。也可以直接查找想练的内容。</p>
@@ -174,6 +195,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       ${card(find)}`;
   }
   function begin(index) {
+    revealedSession=undefined;
     const key=currentKey();
     const list=lessons();
     const position=index%list.length;
@@ -202,8 +224,8 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     const key=currentKey();
     const s=data.sessions[key];
     const guided=data.mode==='guided';
-    if (name==='coach-mode' && modes.some(([mode])=>mode===index)) data.mode=index;
-    else if (name==='coach-kind' && kinds.some(([kind])=>kind===index)) {data.kind=index;search='';}
+    if (name==='coach-mode' && modes.some(([mode])=>mode===index)) {data.mode=index;revealedSession=undefined;}
+    else if (name==='coach-kind' && kinds.some(([kind])=>kind===index)) {data.kind=index;search='';revealedSession=undefined;}
     else if (name==='coach-reload-words') loadWordLessons(true);
     else if (name==='coach-start' && lessons()) begin(orderFor()?.[0] || 0);
     else if (name==='coach-jump' && lessons()?.[Number(index)]) {search='';begin(Number(index));}
@@ -211,8 +233,15 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     else {
       const q=lessons()[s.index];
       const i=Number(index);
-      if (name==='coach-listen' && guided && s.phase==='learn') s.phase='listen';
-      if (name==='coach-build' && guided && s.phase==='listen') s.phase='build';
+      if (name==='coach-phase' && guided && phases.some(([phase])=>phase===index)) changePhase(s,index);
+      if (name==='coach-listen' && guided && s.phase==='learn') changePhase(s,'listen');
+      if (name==='coach-build' && guided && s.phase==='listen') changePhase(s,'build');
+      if (name==='coach-reveal' && guided && (s.phase==='build' || s.phase==='write')) {
+        revealedSession=revealedSession===s?undefined:s;
+        render();
+        document.getElementById('degree-coach-reveal')?.focus({preventScroll:true});
+        return;
+      }
       if (name==='coach-tile' && s.phase==='build' && s.feedback!=='correct' && s.order.includes(i) && !s.selected.includes(i)) {
         s.selected.push(i); s.feedback=''; s.hint=false;
       }
@@ -222,7 +251,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
         s.feedback=s.selected.length===q.tiles.length && s.selected.every((id,pos)=>q.tiles[id][0]===q.tiles[pos][0])?'correct':'wrong';
         if (s.feedback==='correct') complete(s);
       }
-      if (name==='coach-write' && s.phase==='build' && s.feedback==='correct') {s.feedback='';s.phase='write';}
+      if (name==='coach-write' && s.phase==='build' && s.feedback==='correct') changePhase(s,'write');
       if (name==='coach-submit' && s.phase==='write' && s.draft.trim()) {
         const answer=normalize(s.draft);
         s.feedback=[q.answer,...(q.alts || [])].some(x=>normalize(x)===answer)?'correct':'wrong';
@@ -236,6 +265,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     }
     save();
     render();
+    if (name==='coach-phase') document.querySelector('.degree-coach-steps [aria-current="step"]')?.focus({preventScroll:true});
   }
   return {view,handle,setDraft,setSearch};
 };

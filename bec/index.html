@@ -126,8 +126,14 @@ main{max-width:1110px;margin:auto;padding:25px 18px 70px}.view{display:none}.vie
 .degree .degree-vocab-amount input {width:6.5em;min-height:44px;margin:0;padding:6px 10px}
 
 .degree-coach-steps {display:flex;gap:5px;list-style:none;padding:0;margin:0 0 14px;font-size:.82rem}
-.degree-coach-steps li {flex:1;text-align:center;padding:5px 2px;border-radius:8px;background:#f0f4f1}
+.degree-coach-steps li {flex:1;min-width:0}
+.degree-coach-steps button {width:100%;min-height:44px;padding:4px 2px;border-radius:8px;background:#f0f4f1;font-size:inherit}
 .degree-coach-steps [aria-current] {color:#174b39;background:#d4ecdf;font-weight:700}
+.degree-coach-prompt-row {display:flex;align-items:center;gap:10px}
+.degree-coach-prompt-row .degree-coach-eye {flex:none;display:grid;place-items:center;min-width:44px;min-height:44px;padding:8px}
+.degree-coach-eye[aria-expanded="true"] {color:#174b39;background:#d4ecdf}
+.degree-coach-eye-icon {position:relative;width:18px;height:18px;border:2px solid currentColor;border-radius:75% 12%;transform:rotate(45deg)}
+.degree-coach-eye-icon::after {content:"";position:absolute;inset:4px;border-radius:50%;background:currentColor}
 .degree-coach-prompt {margin-top:12px;font-size:clamp(1.25rem,5vw,1.65rem)!important}
 .degree-coach-parts {display:flex;flex-wrap:wrap;gap:7px;padding:0;list-style:none}
 .degree-coach-parts li {padding:8px 10px;border:1px solid #c6ded0;border-radius:10px;background:#edf8f1}
@@ -422,7 +428,7 @@ window.mountEnglishStudy = (options={}) => {
       ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
       ['DEGREE_COACH_EXTRA_PHRASES','degree-coach-extra.js?v=1']
     ];
-    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=3']];
+    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=4']];
     coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
       .then(()=>{
         coach=window.createDegreeCoach({
