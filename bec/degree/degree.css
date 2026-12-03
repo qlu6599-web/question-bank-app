@@ -105,11 +105,8 @@
 .degree-coach-parts {display:flex;flex-wrap:wrap;gap:7px;padding:0;list-style:none}
 .degree-coach-parts li {padding:8px 10px;border:1px solid #c6ded0;border-radius:10px;background:#edf8f1}
 .degree-coach-parts span,.degree-coach-parts strong {display:block}
-.degree-coach-parts strong,.degree-coach-tile {font-size:1.1rem}
+.degree-coach-parts strong {font-size:1.1rem}
 .degree-coach-parts span {font-size:.85rem;color:#39604e}
-.degree-coach-selection {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:58px;padding:8px;background:#f1f6f2;border-radius:10px}
-.degree-coach-tile {padding:7px 12px;font-weight:700}
-.degree-coach-tile.chosen {background:#dceee4;color:#174b39}
 .degree-coach-tip {padding:9px;background:#e4f4ea;border-radius:8px;color:#174b39}
 .degree-coach-notice {padding:9px;background:#fff2d9;border-radius:8px;color:#573818}
 .degree-coach-answer {font-size:1.35rem;font-weight:700}

@@ -27,7 +27,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     const tiles=(word.match(/[A-Za-z]{1,2}|[^\sA-Za-z]/g) || [word]).map(piece=>[piece,'']);
     return {
       answer:word,zh:info.zh,ipa:info.ipa,example:info.example,exampleZh:info.exampleZh,tiles,dictionary:true,
-      note:'这是拼写练习。把字母块按原词顺序拼起来，再听一遍完整发音。'
+      note:'按原词顺序拼写，再听一遍完整发音。'
     };
   }
   function loadWordLessons(retry=false) {
@@ -104,36 +104,33 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       ${canReveal?action('coach-reveal',eye,'degree-coach-eye',
         `id="degree-coach-reveal" aria-label="${label}" title="${label}" aria-expanded="${visible}" aria-controls="degree-coach-preview"`):''}
       </div>
-      ${canReveal?`<p id="degree-coach-preview" class="degree-coach-tip" ${visible?'':'hidden'}>参考答案 <strong lang="en">${esc(q.answer)}</strong></p>`:''}`;
+      ${canReveal?`<p id="degree-coach-preview" class="degree-coach-tip" ${visible?'':'hidden'}>${visible?`参考答案 <strong lang="en">${esc(q.answer)}</strong>`:''}</p>`:''}`;
   }
-  function wordTiles(s,q) {
-    const name=data.kind==='words'?'拼写块':'英文词块';
-    const display=s.selected.length
-      ? s.selected.map((i,pos)=>action('coach-undo',esc(q.tiles[i][0]),'degree-coach-tile chosen',
-        `data-index="${pos}" lang="en" aria-label="移除 ${esc(q.tiles[i][0])}"`)).join('')
-      : '<span class="degree-meta">点下方词块，你拼出来的答案会出现在这里。</span>';
-    return `<h3>我的答案</h3><div class="degree-coach-selection">${display}</div>
-      <div class="degree-actions" aria-label="${name}">${s.order.map(i=>
-        action('coach-tile',esc(q.tiles[i][0]),'degree-coach-tile',
-        `data-index="${i}" lang="en" ${s.selected.includes(i)?'disabled':''}`)).join('')}</div>
-      ${s.hint && s.selected.length<q.tiles.length
-        ? `<p class="degree-coach-tip">下一个可试试 <strong lang="en">${esc(q.tiles[s.selected.length][0])}</strong>。${esc(q.tiles[s.selected.length][1])}。</p>` : ''}
-      ${s.feedback==='wrong'?'<p class="degree-coach-notice" role="status">再看看顺序。点上方已经选的块可以移除。</p>':''}
-      ${s.feedback==='correct'?'<p class="degree-coach-tip" role="status">拼对了！</p>':''}
-      <div class="degree-actions">
-        ${s.feedback==='correct'?action('coach-write','试着写一遍','primary'):action('coach-check','检查顺序','primary',s.selected.length===q.tiles.length?'':'disabled')}
-        ${s.feedback==='correct'?action('coach-next','下一条'):action('coach-hint','给我一点提示','',s.selected.length===q.tiles.length?'disabled':'')}
-      </div>`;
+  function answerForm(draft,checked) {
+    return `<form id="degree-coach-form" class="degree-coach-form">
+      <label for="degree-coach-answer">我的英文</label>
+      <input id="degree-coach-answer" lang="en" type="text" autocomplete="off" autocorrect="off" autocapitalize="none"
+        spellcheck="false" maxlength="250" required ${checked?'readonly':''} value="${esc(draft)}">
+      ${checked?'':'<button type="submit" class="primary">检查英文</button>'}
+      </form>`;
+  }
+  function buildDraft(s,q) {
+    // Earlier sessions saved the learner's chosen pieces instead of typed text.
+    return s.buildDraft ?? (s.selected || []).map(i=>q.tiles[i]?.[0] || '').join(data.kind==='words'?'':' ');
+  }
+  function fillAnswer(s,q) {
+    const correct=s.feedback==='correct';
+    const clue=data.kind==='words'?'拼出完整的英文单词。':`按顺序输入英文，共 ${q.answer.trim().split(/\s+/).length} 个单词。`;
+    return `<p class="degree-meta">${clue}</p>
+      ${answerForm(buildDraft(s,q),correct)}
+      ${s.feedback==='wrong'?'<p class="degree-coach-notice" role="status">再试一次。需要时点小眼睛看答案。</p>':''}
+      ${correct?'<p class="degree-coach-tip" role="status">拼对了！</p>':''}
+      ${correct?`<div class="degree-actions">${action('coach-write','试着写一遍','primary')}${action('coach-next','下一条')}</div>`:''}`;
   }
   function typed(s,q,guided) {
     const checked=s.feedback==='correct'||s.feedback==='wrong';
     const message=s.feedback==='correct'?'写对了！':q.dictionary?'和本题目标词不同，看看参考词。':'对照参考答案，再试一次。';
-    return `<form id="degree-coach-form" class="degree-coach-form">
-      <label for="degree-coach-answer">我的英文</label>
-      <input id="degree-coach-answer" lang="en" type="text" autocomplete="off" autocorrect="off" autocapitalize="none"
-        spellcheck="false" maxlength="250" required ${checked?'readonly':''} value="${esc(s.draft)}">
-      ${checked?'': '<button type="submit" class="primary">检查英文</button>'}
-      </form>
+    return `${answerForm(s.draft,checked)}
       ${checked?`<div class="degree-feedback" role="status">
         <strong>${message}</strong>
         <p>参考答案 <strong lang="en">${esc(q.answer)}</strong></p>
@@ -157,7 +154,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       return `<h3>听完整英文，跟读一遍</h3><p class="degree-coach-answer" lang="en">${esc(q.answer)}</p>
         <div class="degree-actions">${speak(q.answer)}${action('coach-build','开始拼一拼','primary')}</div>`;
     }
-    if (s.phase==='build') return wordTiles(s,q);
+    if (s.phase==='build') return fillAnswer(s,q);
     return typed(s,q,true);
   }
   function view() {
@@ -199,15 +196,8 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     const key=currentKey();
     const list=lessons();
     const position=index%list.length;
-    const tiles=list[position].tiles;
-    const order=Array.from({length:tiles.length},(_,i)=>i);
-    for (let i=order.length-1;i>0;i--) {
-      const j=Math.floor(Math.random()*(i+1));
-      [order[i],order[j]]=[order[j],order[i]];
-    }
-    if (order.every((id,i)=>tiles[id][0]===tiles[i][0])) order.push(order.shift());
     data.sessions[key]={index:position,phase:data.mode==='guided'?'learn':'write',
-      order,selected:[],draft:'',feedback:'',hint:false};
+      buildDraft:'',draft:'',feedback:''};
   }
   function complete(s) {
     const key=currentKey();
@@ -217,7 +207,8 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
   function setDraft(text) {
     const s=data.sessions[currentKey()];
     if (!s) return;
-    s.draft=text;
+    if (s.phase==='build') s.buildDraft=text;
+    else s.draft=text;
     save();
   }
   function handle(name,index) {
@@ -232,7 +223,6 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     else if (!s) return;
     else {
       const q=lessons()[s.index];
-      const i=Number(index);
       if (name==='coach-phase' && guided && phases.some(([phase])=>phase===index)) changePhase(s,index);
       if (name==='coach-listen' && guided && s.phase==='learn') changePhase(s,'listen');
       if (name==='coach-build' && guided && s.phase==='listen') changePhase(s,'build');
@@ -242,20 +232,14 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
         document.getElementById('degree-coach-reveal')?.focus({preventScroll:true});
         return;
       }
-      if (name==='coach-tile' && s.phase==='build' && s.feedback!=='correct' && s.order.includes(i) && !s.selected.includes(i)) {
-        s.selected.push(i); s.feedback=''; s.hint=false;
-      }
-      if (name==='coach-undo' && s.phase==='build' && s.feedback!=='correct') {s.selected.splice(i,1); s.feedback=''; s.hint=false;}
-      if (name==='coach-hint' && s.phase==='build') s.hint=true;
-      if (name==='coach-check' && s.phase==='build') {
-        s.feedback=s.selected.length===q.tiles.length && s.selected.every((id,pos)=>q.tiles[id][0]===q.tiles[pos][0])?'correct':'wrong';
-        if (s.feedback==='correct') complete(s);
-      }
       if (name==='coach-write' && s.phase==='build' && s.feedback==='correct') changePhase(s,'write');
-      if (name==='coach-submit' && s.phase==='write' && s.draft.trim()) {
-        const answer=normalize(s.draft);
-        s.feedback=[q.answer,...(q.alts || [])].some(x=>normalize(x)===answer)?'correct':'wrong';
-        if (s.feedback==='correct') complete(s);
+      if (name==='coach-submit' && (s.phase==='write' || s.phase==='build')) {
+        const draft=s.phase==='build'?buildDraft(s,q):s.draft;
+        if (draft.trim()) {
+          const answer=normalize(draft);
+          s.feedback=[q.answer,...(q.alts || [])].some(x=>normalize(x)===answer)?'correct':'wrong';
+          if (s.feedback==='correct') complete(s);
+        }
       }
       if (name==='coach-retry') {s.feedback='';s.draft='';}
       if (name==='coach-next') {

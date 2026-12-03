@@ -193,7 +193,7 @@ window.mountEnglishStudy = (options={}) => {
       ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
       ['DEGREE_COACH_EXTRA_PHRASES','degree-coach-extra.js?v=1']
     ];
-    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=4']];
+    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=5']];
     coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
       .then(()=>{
         coach=window.createDegreeCoach({
