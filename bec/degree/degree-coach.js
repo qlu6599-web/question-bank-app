@@ -1,13 +1,12 @@
 'use strict';
 
-window.createDegreeCoach = ({state, esc, action, card, save, render, loadDictionary}) => {
+window.createDegreeCoach = ({state, esc, action, card, save, render, loadDictionary, base, extras, name, sourceLabel}) => {
   const data=state.coach;
   const modes=[['guided','带辅助'],['solo','独立练习']];
   const kinds=[['phrases','短语和句子'],['words','单词拼写']];
   const normalize=text=>text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9'\s]/g,' ').trim().replace(/\s+/g,' ');
   const currentKey=()=>data.mode+':'+data.kind;
-  const base=window.DEGREE_COACH_LESSONS;
-  const phraseLessons=[...base.phrases,...window.DEGREE_COACH_EXTRA_PHRASES];
+  const phraseLessons=[...base.phrases,...extras];
   const phraseOrder=phraseLessons.map((_,i)=>i).sort((a,b)=>{
     if (a<5 || b<5) return a<5&&b<5?a-b:a<5?-1:1;
     const size=i=>phraseLessons[i].answer.split(/\s+/).length;
@@ -25,7 +24,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
   function dictionaryLesson(word,info) {
     const tiles=(word.match(/[A-Za-z]{1,2}|[^\sA-Za-z]/g) || [word]).map(piece=>[piece,'']);
     return {
-      answer:word,zh:info.zh,ipa:info.ipa,tiles,dictionary:true,
+      answer:word,zh:info.zh,ipa:info.ipa,example:info.example,exampleZh:info.exampleZh,tiles,dictionary:true,
       note:'这是拼写练习。把字母块按原词顺序拼起来，再听一遍完整发音。'
     };
   }
@@ -36,7 +35,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       const existing=new Set(base.words.map(q=>q.answer.toLowerCase()));
       const key=word=>word.toLowerCase();
       const remaining=words.filter(word=>!existing.has(key(word)));
-      wordLessons=[...base.words,...remaining.map(word=>dictionaryLesson(word,wordInfo[key(word)] || {zh:'学位英语词库词条'}))];
+      wordLessons=[...base.words,...remaining.map(word=>dictionaryLesson(word,wordInfo[key(word)] || {zh:'词库词条'}))];
       const rank=w=>priority.has(key(w))?priority.get(key(w)):starter.length;
       wordOrder=wordLessons.map((_,i)=>i).sort((a,b)=>{
         if (!a || !b) return a-b;
@@ -47,7 +46,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     }).catch(()=>{wordsFailed=true;}).finally(()=>{wordsLoad=null;render();});
   }
   function sourceLine(q) {
-    return q.source?`<p class="degree-meta">题库来源 ${esc(q.source)}</p>`:'';
+    return q.source?`<p class="degree-meta">${esc(sourceLabel)} ${esc(q.source)}</p>`:'';
   }
   function searchResults() {
     const needle=search.trim().toLowerCase();
@@ -152,16 +151,16 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       <p class="degree-meta">${intro}</p>`);
     if (!list) {
       if (!wordsFailed) loadWordLessons();
-      return '<h1>拆词拼句</h1>'+selectors+card(wordsFailed
+      return `<h1>${esc(name)}</h1>`+selectors+card(wordsFailed
         ? `<h2>词库没有加载出来</h2>${action('coach-reload-words','重新加载词库','primary')}`
-        : '<p role="status">正在打开学位英语词库…</p>');
+        : '<p role="status">正在打开词库…</p>');
     }
     const find=`<details class="degree-coach-search" ${search?'open':''}><summary>查找练习</summary>
       <label for="degree-coach-search">输入中文或英文</label>
       <input id="degree-coach-search" type="search" value="${esc(search)}" autocomplete="off">
       <div id="degree-coach-search-results">${searchResults()}</div></details>`;
     const sequence=orderFor();
-    return `<h1>拆词拼句</h1>${selectors}
+    return `<h1>${esc(name)}</h1>${selectors}
       ${s?(()=>{
         const q=list[s.index];
         const position=sequence?sequence.indexOf(s.index):s.index;

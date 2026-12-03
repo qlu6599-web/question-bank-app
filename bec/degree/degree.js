@@ -10,6 +10,13 @@
   let coachLoad;
   let coachFailed=false;
   const main = document.querySelector('#degree-main');
+  const becCoach=document.documentElement.dataset.studyTrack==='bec' ||
+    new URLSearchParams(location.search).get('track')==='bec';
+  if (becCoach) {
+    document.title='BEC 拆词拼句 · 每天一点英语';
+    document.querySelector('.degree-brand').textContent='BEC 起步';
+    document.querySelector('.degree-nav').remove();
+  }
   const beginnerStages = window.DEGREE_BEGINNER;
   const defaultQuizSize = 3;
   const daysPerStage = 7;
@@ -29,7 +36,7 @@
   let bankLoad;
   let bankFailed = false;
   let draftTimer;
-  const storageKey = 'degree-study-v1';
+  const storageKey = becCoach?'bec-coach-study-v1':'degree-study-v1';
   let state = {coach:{mode:'guided',kind:'phrases',sessions:{},completed:{}}, bankSize:10, quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
   let storageFailed = false;
   try {
@@ -48,7 +55,7 @@
   const card = html => `<section class="degree-card">${html}</section>`;
   const embedded=window.frameElement?.id==='bec-degree-frame';
   let embeddedRoute='beginner';
-  const route = () => embedded?embeddedRoute:location.hash.slice(1) || 'beginner';
+  const route = () => becCoach?'coach':embedded?embeddedRoute:location.hash.slice(1) || 'beginner';
   const getWrong = () => [...byId.values()].filter(q => state.history[q.id]?.status === 'wrong');
   const sessions = { beginner:'零基础练习', wrong:'错题重练' };
   function save() {
@@ -164,22 +171,43 @@
       });
     }).catch(()=>{vocabularyFailed=true;}).finally(()=>{vocabularyLoad=null;render();});
   }
+  function loadBecDictionary(retry=false) {
+    const shards=[1,2,3];
+    return Promise.all(shards.map(i=>window['BEC_COACH_WORDS_'+i]?Promise.resolve():loadScript('bec-coach-words-'+i+'.js?v=1',retry)))
+      .then(()=>{
+        const rows=shards.flatMap(i=>window['BEC_COACH_WORDS_'+i]);
+        return {
+          words:rows.map(([word])=>word),
+          wordInfo:Object.fromEntries(rows.map(([word,zh,ipa,example,exampleZh])=>
+            [word.toLowerCase(),{zh,ipa,example,exampleZh}]))
+        };
+      });
+  }
   function loadCoach(retry=false) {
     if (coach || coachLoad) return;
     coachFailed=false;
-    const assets=[
+    const lessons=becCoach?[['BEC_COACH_LESSONS','bec-coach-lessons.js?v=1']]:[
       ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
-      ['DEGREE_COACH_EXTRA_PHRASES','degree-coach-extra.js?v=1'],
-      ['createDegreeCoach','degree-coach.js?v=2']
+      ['DEGREE_COACH_EXTRA_PHRASES','degree-coach-extra.js?v=1']
     ];
+    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=3']];
     coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
-      .then(()=>{coach=window.createDegreeCoach({state,esc,action,card,save,render,loadDictionary});})
+      .then(()=>{
+        coach=window.createDegreeCoach({
+          state,esc,action,card,save,render,
+          loadDictionary:becCoach?loadBecDictionary:loadDictionary,
+          base:becCoach?window.BEC_COACH_LESSONS:window.DEGREE_COACH_LESSONS,
+          extras:becCoach?[]:window.DEGREE_COACH_EXTRA_PHRASES,
+          name:becCoach?'BEC 拆词拼句':'拆词拼句',
+          sourceLabel:becCoach?'学习内容':'题库来源'
+        });
+      })
       .catch(()=>{coachFailed=true;}).finally(()=>{coachLoad=null;render();});
   }
   function coachPage() {
     if (coach) return coach.view();
     if (!coachFailed) loadCoach();
-    return '<h1>拆词拼句</h1>'+card(coachFailed
+    return (becCoach?'<h1>BEC 拆词拼句</h1>':'<h1>拆词拼句</h1>')+card(coachFailed
       ? `<p>练习没加载出来。</p>${action('load-coach','重新加载','primary')}`
       : '<p role="status">正在打开练习…</p>');
   }
