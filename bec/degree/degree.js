@@ -42,7 +42,9 @@
   const letter = n => 'ABCDEFGHIJKL'[n];
   const action = (name,label,cls='',attrs='') => `<button type="button" data-action="${name}" class="${cls}" ${attrs}>${label}</button>`;
   const card = html => `<section class="degree-card">${html}</section>`;
-  const route = () => location.hash.slice(1) || 'beginner';
+  const embedded=window.frameElement?.id==='bec-degree-frame';
+  let embeddedRoute='beginner';
+  const route = () => embedded?embeddedRoute:location.hash.slice(1) || 'beginner';
   const getWrong = () => [...byId.values()].filter(q => state.history[q.id]?.status === 'wrong');
   const sessions = { beginner:'零基础练习', wrong:'错题重练' };
   function save() {
@@ -50,8 +52,12 @@
     catch (_) { storageFailed = true; }
   }
   function go(page) {
-    if (route() === page) render();
-    else location.hash = page;
+    if (embedded) {
+      embeddedRoute=page;
+      render();
+      window.scrollTo(0,0);
+    } else if (route() === page) render();
+    else location.hash=page;
   }
   function roundsOf(record) {
     return record ? [record,...(record.extraRounds || [])] : [];
@@ -619,7 +625,20 @@
     save();
     render();
   });
-  window.addEventListener('hashchange',render);
+  if (embedded) {
+    document.addEventListener('click',event=>{
+      const link=event.target.closest('a');
+      if (!link) return;
+      const path=link.getAttribute('href');
+      if (path?.startsWith('#')) {
+        event.preventDefault();
+        go(path.slice(1) || 'beginner');
+      } else if (path==='../' && link.closest('.degree-top')) {
+        event.preventDefault();
+        window.parent.document.dispatchEvent(new Event('bec-degree-close'));
+      }
+    });
+  } else window.addEventListener('hashchange',render);
   setInterval(updateClock,1000);
   render();
 })();
