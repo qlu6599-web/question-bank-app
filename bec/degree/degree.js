@@ -1,7 +1,10 @@
 (() => {
   'use strict';
-  const {words} = window.DEGREE_DATA;
-  const wordInfo = {...window.DEGREE_DATA.wordInfo, ...window.DEGREE_WORD_SUPPLEMENTS};
+  let words=[];
+  let wordInfo={};
+  let vocabulary;
+  let vocabularyLoad;
+  let vocabularyFailed=false;
   const main = document.querySelector('#degree-main');
   const beginnerStages = window.DEGREE_BEGINNER;
   const defaultQuizSize = 3;
@@ -18,7 +21,6 @@
     ['cloze','语篇完形'], ['translation','英译汉'], ['writing','写作']
   ];
   const fullBank = [];
-  const bankBase = new URL('./bank/',document.currentScript.src);
   window.DEGREE_BANK_PARTS = {};
   let bankLoad;
   let bankFailed = false;
@@ -41,10 +43,6 @@
   const action = (name,label,cls='',attrs='') => `<button type="button" data-action="${name}" class="${cls}" ${attrs}>${label}</button>`;
   const card = html => `<section class="degree-card">${html}</section>`;
   const route = () => location.hash.slice(1) || 'beginner';
-  const vocabulary = window.createDegreeVocabulary({
-    state, today:day, questionIds:date => getBeginnerRecord(date).ids,
-    words, wordInfo, esc, card, action, go, save, render
-  });
   const getWrong = () => [...byId.values()].filter(q => state.history[q.id]?.status === 'wrong');
   const sessions = { beginner:'零基础练习', wrong:'错题重练' };
   function save() {
@@ -111,18 +109,57 @@
         `data-index="${mode}" aria-pressed="${state.quizLanguage===mode}"`)).join('')}
     </div>`;
   }
-  function loadBank() {
+  function loadScript(path,retry) {
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      const url=new URL(path,document.baseURI);
+      if (retry) url.searchParams.set('retry',String(Date.now()));
+      script.src=url.href;
+      const timeout=setTimeout(fail,15000);
+      function fail() {
+        clearTimeout(timeout);
+        script.remove();
+        reject(new Error(path));
+      }
+      script.onload=()=>{clearTimeout(timeout);resolve();};
+      script.onerror=fail;
+      document.head.append(script);
+    });
+  }
+  function loadVocabulary(retry=false) {
+    if (vocabulary || vocabularyLoad) return;
+    vocabularyFailed=false;
+    const dependencies=[
+      ['DEGREE_DATA','degree-words.js'],
+      ['DEGREE_WORD_SUPPLEMENTS','degree-words-zh.js'],
+      ['DEGREE_VOCABULARY','degree-vocabulary-data.js'],
+      ['createDegreeVocabulary','degree-vocabulary.js?v=6']
+    ];
+    vocabularyLoad=Promise.all(dependencies.map(([global,path])=>
+      window[global]?Promise.resolve():loadScript(path,retry)
+    )).then(()=>{
+      words=window.DEGREE_DATA.words;
+      wordInfo={...window.DEGREE_DATA.wordInfo,...window.DEGREE_WORD_SUPPLEMENTS};
+      vocabulary=window.createDegreeVocabulary({
+        state,today:day,questionIds:date=>getBeginnerRecord(date).ids,
+        words,wordInfo,esc,card,action,go,save,render
+      });
+    }).catch(()=>{vocabularyFailed=true;}).finally(()=>{vocabularyLoad=null;render();});
+  }
+  function vocabularyPage(asWords) {
+    if (vocabulary) return asWords?wordView():vocabulary.view();
+    if (!vocabularyFailed) loadVocabulary();
+    return `<h1>${asWords?'学位英语词库':'学位英语记词'}</h1>${vocabularyFailed
+      ? card(`<h2>词库加载失败</h2><p>连接恢复后可以重试，或先做今日练习。</p>
+          <div class="degree-actions">${action('load-vocabulary','重新加载词库','primary')}<a class="chip" href="#beginner">回到今日练习</a></div>`)
+      : card('<p role="status">正在打开词库…</p>')}`;
+  }
+  function loadBank(retry=false) {
     if (bankLoad || fullBank.length) return;
     bankFailed=false;
     bankLoad=Promise.all(bankKinds.map(([key])=>{
       if (Array.isArray(window.DEGREE_BANK_PARTS[key])) return Promise.resolve();
-      return new Promise((resolve,reject)=>{
-        const script=document.createElement('script');
-        script.src=new URL(key+'.js?v=1',bankBase);
-        script.onload=resolve;
-        script.onerror=()=>{script.remove();reject(new Error(key));};
-        document.head.append(script);
-      });
+      return loadScript('bank/'+key+'.js?v=1',retry);
     })).then(()=>{
       const questions=bankKinds.flatMap(([key])=>window.DEGREE_BANK_PARTS[key] || []);
       if (questions.length!==631 || new Set(questions.map(q=>q.id)).size!==questions.length) {
@@ -225,7 +262,7 @@
     const record = getBeginnerRecord(date);
     const completed = completedRounds(record);
     if (completed.length && !extra) {
-      const last = completed.at(-1);
+      const last = completed[completed.length-1];
       openSession({mode:'beginner',name:sessions.beginner,date,ids:last.ids,cursor:0,
         responses:{...last.responses},done:true});
       return;
@@ -233,7 +270,7 @@
     const ids = makeDeck(record.level,quizSize(record.level));
     let round = 0;
     if (completed.length) {
-      const extraRounds = record.extraRounds ??= [];
+      const extraRounds=record.extraRounds || (record.extraRounds=[]);
       round = extraRounds.push({ids});
     } else {
       record.ids = ids;
@@ -394,7 +431,7 @@
   function renderPassage(q) {
     if (!q.context) return '';
     const raw=esc(q.context);
-    const text=q.kind==='语篇完形'?raw.replaceAll('['+q.n+']',`<mark>[${q.n}]</mark>`):raw;
+    const text=q.kind==='语篇完形'?raw.split('['+q.n+']').join(`<mark>[${q.n}]</mark>`):raw;
     const open=q.kind==='阅读理解'||q.kind==='语篇完形';
     return `<details class="degree-passage" ${open?'open':''}><summary>查看原文</summary><p lang="en">${text}</p></details>`;
   }
@@ -470,7 +507,7 @@
   }
   function render() {
     const page=route();
-    const views={beginner,bank:bankPage,review,words:wordView,vocab:vocabulary.view,quiz};
+    const views={beginner,bank:bankPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
     document.querySelectorAll('.degree-nav a').forEach(a=>{
       if (a.getAttribute('href') === '#'+page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -526,7 +563,8 @@
       main.querySelector('[data-action="set-language"][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
-    if (a==='load-bank') { loadBank(); render(); return; }
+    if (a==='load-bank') { loadBank(true); render(); return; }
+    if (a==='load-vocabulary') { loadVocabulary(true); render(); return; }
     if (a==='start-bank') { startBank(index); return; }
     if (a.startsWith('vocab-')) { vocabulary.handle(a,word); return; }
     if (a==='beginner' || a==='more-beginner') {
@@ -554,12 +592,12 @@
       if (!timed) report(q,n,n===q.answer?'good':'wrong');
       recordBeginnerSession(s);
     } else if (a==='reveal') {
-      (s.shown ??= {})[q.id]='seen';
+      (s.shown || (s.shown={}))[q.id]='seen';
       if (s.responses[q.id]?.trim()) report(q,s.responses[q.id],'seen');
     } else if (a==='judge-good' || a==='judge-wrong') {
       const verdict=a==='judge-good'?'good':'wrong';
       if (s.shown?.[q.id]!==verdict) report(q,s.responses[q.id] || '',verdict);
-      (s.shown ??= {})[q.id]=verdict;
+      (s.shown || (s.shown={}))[q.id]=verdict;
     } else if (a==='prev' || a==='next') {
       s.cursor=Math.min(s.ids.length-1,Math.max(0,s.cursor+(a==='next'?1:-1)));
       focusOnQuestion=true;

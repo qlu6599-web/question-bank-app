@@ -9,7 +9,7 @@ window.createDegreeVocabulary = ({
   const data = state.vocabulary;
   const catalog = new Map();
   const questionWords = new Map();
-  const keyFor = word => 'w:'+word.normalize('NFKC').replaceAll('’',"'").trim().toLowerCase();
+  const keyFor = word => 'w:'+word.normalize('NFKC').replace(/’/g,"'").trim().toLowerCase();
   const shiftDate = (date, days) => new Date(Date.parse(date) + days*86400000).toISOString().slice(0,10);
 
   for (const entry of window.DEGREE_VOCABULARY) {
@@ -24,9 +24,10 @@ window.createDegreeVocabulary = ({
     const curated = catalog.get(key);
     catalog.set(key,{en:word,zh:info.zh,...curated,ipa:curated?.ipa || info.ipa});
   }
+  const hasProgress = key => Object.prototype.hasOwnProperty.call(data.progress,key);
   const pool = words.map(keyFor).filter(key => catalog.has(key));
   const roundSize = () => roundSizes.includes(data.roundSize) ? data.roundSize : defaultRoundSize;
-  const hasPractice = date => dueKeys(date).length > 0 || pool.some(key => !Object.hasOwn(data.progress,key));
+  const hasPractice = date => dueKeys(date).length > 0 || pool.some(key => !hasProgress(key));
 
   function roundSizePicker() {
     return `<label class="degree-round-size">每轮词量<select data-vocab-size>
@@ -52,7 +53,7 @@ window.createDegreeVocabulary = ({
     const linked = questionIds(date).map(id => questionWords.get(id)).filter(Boolean);
     const candidates = new Set([...data.saved,...linked,...pool]);
     const fresh = [...candidates]
-      .filter(key => catalog.has(key) && !Object.hasOwn(data.progress,key))
+      .filter(key => catalog.has(key) && !hasProgress(key))
       .slice(0,limit-due.length);
     return {
       date,
@@ -68,13 +69,13 @@ window.createDegreeVocabulary = ({
   function addControl(word) {
     const key = keyFor(word);
     if (!catalog.has(key)) return '';
-    const added = Object.hasOwn(data.progress,key) || data.saved.includes(key);
+    const added = hasProgress(key) || data.saved.includes(key);
     return action('vocab-add',added?'已加入记词':'加入记词','',added?'disabled':`data-word="${esc(word)}"`);
   }
   function overview(date) {
     const due = dueKeys(date).length;
     const total = Object.keys(data.progress).length;
-    const queued = data.saved.filter(key => !Object.hasOwn(data.progress,key)).length;
+    const queued = data.saved.filter(key => !hasProgress(key)).length;
     return `<section class="degree-card degree-hero">
       <h1>记住学位英语词汇</h1>
       <p>先复习到期旧词，再从词库自动补入新词。练习时只看中文，试着说出英文。</p>
@@ -129,7 +130,7 @@ window.createDegreeVocabulary = ({
   function handle(name,word) {
     if (name === 'vocab-add') {
       const key = keyFor(word);
-      if (catalog.has(key) && !data.saved.includes(key) && !Object.hasOwn(data.progress,key)) data.saved.push(key);
+      if (catalog.has(key) && !data.saved.includes(key) && !hasProgress(key)) data.saved.push(key);
     } else if (name === 'vocab-start') {
       const session = activeSession();
       if (!session || session.cursor >= session.items.length) data.session = buildSession(today());
