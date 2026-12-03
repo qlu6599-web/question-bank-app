@@ -3,6 +3,7 @@
   let words=[];
   let wordInfo={};
   let vocabulary;
+  let dictionaryLoad;
   let vocabularyLoad;
   let vocabularyFailed=false;
   let coach;
@@ -135,20 +136,28 @@
       document.head.append(script);
     });
   }
+  function loadDictionary(retry=false) {
+    if (words.length) return Promise.resolve({words,wordInfo});
+    if (dictionaryLoad) return dictionaryLoad;
+    const assets=[['DEGREE_DATA','degree-words.js'],['DEGREE_WORD_SUPPLEMENTS','degree-words-zh.js']];
+    dictionaryLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
+      .then(()=>{
+        words=window.DEGREE_DATA.words;
+        wordInfo={...window.DEGREE_DATA.wordInfo,...window.DEGREE_WORD_SUPPLEMENTS};
+        return {words,wordInfo};
+      }).finally(()=>{dictionaryLoad=null;});
+    return dictionaryLoad;
+  }
   function loadVocabulary(retry=false) {
     if (vocabulary || vocabularyLoad) return;
     vocabularyFailed=false;
     const dependencies=[
-      ['DEGREE_DATA','degree-words.js'],
-      ['DEGREE_WORD_SUPPLEMENTS','degree-words-zh.js'],
       ['DEGREE_VOCABULARY','degree-vocabulary-data.js'],
       ['createDegreeVocabulary','degree-vocabulary.js?v=7']
     ];
-    vocabularyLoad=Promise.all(dependencies.map(([global,path])=>
+    vocabularyLoad=Promise.all([loadDictionary(retry),...dependencies.map(([global,path])=>
       window[global]?Promise.resolve():loadScript(path,retry)
-    )).then(()=>{
-      words=window.DEGREE_DATA.words;
-      wordInfo={...window.DEGREE_DATA.wordInfo,...window.DEGREE_WORD_SUPPLEMENTS};
+    )]).then(()=>{
       vocabulary=window.createDegreeVocabulary({
         state,today:day,questionIds:date=>getBeginnerRecord(date).ids,
         words,wordInfo,esc,card,action,go,save,render
@@ -160,10 +169,11 @@
     coachFailed=false;
     const assets=[
       ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
-      ['createDegreeCoach','degree-coach.js?v=1']
+      ['DEGREE_COACH_EXTRA_PHRASES','degree-coach-extra.js?v=1'],
+      ['createDegreeCoach','degree-coach.js?v=2']
     ];
     coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
-      .then(()=>{coach=window.createDegreeCoach({state,esc,action,card,save,render});})
+      .then(()=>{coach=window.createDegreeCoach({state,esc,action,card,save,render,loadDictionary});})
       .catch(()=>{coachFailed=true;}).finally(()=>{coachLoad=null;render();});
   }
   function coachPage() {
@@ -549,6 +559,7 @@
   }
   main.addEventListener('input',e=>{
     if (e.target.id==='degree-coach-answer') coach?.setDraft(e.target.value);
+    if (e.target.id==='degree-coach-search') coach?.setSearch(e.target.value);
     if (e.target.matches('[data-vocab-size]')) e.target.setCustomValidity('');
     if (e.target.id==='degree-search') {
       wordSearch=e.target.value;

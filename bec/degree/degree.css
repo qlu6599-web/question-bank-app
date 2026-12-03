@@ -108,3 +108,6 @@
 .degree-coach-notice {padding:9px;background:#fff2d9;border-radius:8px;color:#573818}
 .degree-coach-answer {font-size:1.35rem;font-weight:700}
 .degree-coach-form label {display:block;font-weight:650}
+
+.degree-coach-search label {display:block;margin-top:10px}
+.degree-coach-search button {text-align:left}

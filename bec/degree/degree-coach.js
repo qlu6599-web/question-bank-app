@@ -1,12 +1,68 @@
 'use strict';
 
-window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
+window.createDegreeCoach = ({state, esc, action, card, save, render, loadDictionary}) => {
   const data=state.coach;
   const modes=[['guided','带辅助'],['solo','独立练习']];
   const kinds=[['phrases','短语和句子'],['words','单词拼写']];
-  const normalize=text=>text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9'\s]/g,' ').trim().replace(/\s+/g,' ');
+  const normalize=text=>text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9'\s]/g,' ').trim().replace(/\s+/g,' ');
   const currentKey=()=>data.mode+':'+data.kind;
-  const lessons=()=>window.DEGREE_COACH_LESSONS[data.kind];
+  const base=window.DEGREE_COACH_LESSONS;
+  const phraseLessons=[...base.phrases,...window.DEGREE_COACH_EXTRA_PHRASES];
+  const phraseOrder=phraseLessons.map((_,i)=>i).sort((a,b)=>{
+    if (a<5 || b<5) return a<5&&b<5?a-b:a<5?-1:1;
+    const size=i=>phraseLessons[i].answer.split(/\s+/).length;
+    return size(a)-size(b) || phraseLessons[a].answer.length-phraseLessons[b].answer.length || a-b;
+  });
+  let wordLessons;
+  let wordOrder;
+  let wordsLoad;
+  let wordsFailed=false;
+  let search='';
+  const lessons=()=>data.kind==='phrases'?phraseLessons:wordLessons;
+  const orderFor=()=>data.kind==='phrases'?phraseOrder:wordOrder;
+  const starter='a i am is are you we he she it me my your they be do go come see say get have can will at in on to from for of by with and or but not yes no this that what when where who how now here there day time work home school book pen desk bag bus car tea milk water eat drink walk read write speak hear listen help call talk look want like need take give make know learn study live play open close start stop good bad new old big small long short hot cold happy sorry today name friend teacher student morning night week month year money cheap price room shop food lunch dinner meet visit office phone thanks please wait buy train hotel class test easy hard early late after before'.split(' ');
+  const priority=new Map(starter.map((word,i)=>[word,i]));
+  function dictionaryLesson(word,info) {
+    const tiles=(word.match(/[A-Za-z]{1,2}|[^\sA-Za-z]/g) || [word]).map(piece=>[piece,'']);
+    return {
+      answer:word,zh:info.zh,ipa:info.ipa,tiles,dictionary:true,
+      note:'这是拼写练习。把字母块按原词顺序拼起来，再听一遍完整发音。'
+    };
+  }
+  function loadWordLessons(retry=false) {
+    if (wordLessons || wordsLoad) return;
+    wordsFailed=false;
+    wordsLoad=loadDictionary(retry).then(({words,wordInfo})=>{
+      const existing=new Set(base.words.map(q=>q.answer.toLowerCase()));
+      const key=word=>word.toLowerCase();
+      const remaining=words.filter(word=>!existing.has(key(word)));
+      wordLessons=[...base.words,...remaining.map(word=>dictionaryLesson(word,wordInfo[key(word)] || {zh:'学位英语词库词条'}))];
+      const rank=w=>priority.has(key(w))?priority.get(key(w)):starter.length;
+      wordOrder=wordLessons.map((_,i)=>i).sort((a,b)=>{
+        if (!a || !b) return a-b;
+        const left=wordLessons[a].answer;
+        const right=wordLessons[b].answer;
+        return rank(left)-rank(right) || left.length-right.length || a-b;
+      });
+    }).catch(()=>{wordsFailed=true;}).finally(()=>{wordsLoad=null;render();});
+  }
+  function sourceLine(q) {
+    return q.source?`<p class="degree-meta">题库来源 ${esc(q.source)}</p>`:'';
+  }
+  function searchResults() {
+    const needle=search.trim().toLowerCase();
+    if (!needle) return '';
+    const matches=lessons().map((q,index)=>({q,index})).filter(({q})=>
+      q.answer.toLowerCase().includes(needle) || q.zh.includes(needle));
+    return `<p class="degree-meta">找到 ${matches.length} 条${matches.length>12?'，显示前 12 条':''}</p>
+      <ul class="degree-materials">${matches.slice(0,12).map(({q,index})=>`<li>${action('coach-jump',
+        esc(data.mode==='guided'?q.answer+' · '+q.zh:q.zh),'',`data-index="${index}"`)}</li>`).join('')}</ul>`;
+  }
+  function setSearch(value) {
+    search=value;
+    const target=document.querySelector('#degree-coach-search-results');
+    if (target) target.innerHTML=searchResults();
+  }
   const speak=(en,label='听英文')=>action('speakWord',label,'',`data-word="${esc(en)}"`);
 
   function choose(label,actionName,choices,selected) {
@@ -17,12 +73,13 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
     </div>`;
   }
   function example(q) {
+    if (!q.example) return '';
     return `<div class="degree-vocab-example"><p lang="en">${esc(q.example)}</p>
       <p class="degree-translation">${esc(q.exampleZh)}</p>${speak(q.example,'听例句')}</div>`;
   }
   function studyParts(q) {
     return `<ul class="degree-coach-parts">${q.tiles.map(([en,zh])=>
-      `<li><strong lang="en">${esc(en)}</strong><span>${esc(zh)}</span></li>`).join('')}</ul>`;
+      `<li><strong lang="en">${esc(en)}</strong>${zh?`<span>${esc(zh)}</span>`:''}</li>`).join('')}</ul>`;
   }
   function steps(phase) {
     const names=[['learn','拆解'],['listen','听读'],['build','拼一拼'],['write','写一遍']];
@@ -50,7 +107,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
   }
   function typed(s,q,guided) {
     const checked=s.feedback==='correct'||s.feedback==='wrong';
-    const message=s.feedback==='correct'?'写对了！':'对照参考答案，再试一次。';
+    const message=s.feedback==='correct'?'写对了！':q.dictionary?'和本题目标词不同，看看参考词。':'对照参考答案，再试一次。';
     return `<form id="degree-coach-form" class="degree-coach-form">
       <label for="degree-coach-answer">我的英文</label>
       <input id="degree-coach-answer" lang="en" type="text" autocomplete="off" autocorrect="off" autocapitalize="none"
@@ -60,7 +117,8 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
       ${checked?`<div class="degree-feedback" role="status">
         <strong>${message}</strong>
         <p>参考答案 <strong lang="en">${esc(q.answer)}</strong></p>
-        <p>${esc(q.note)}</p>
+        <p>${esc(q.note)}</p>${sourceLine(q)}
+        ${!guided&&s.feedback==='wrong'?'<p class="degree-meta">也可能有其他正确的英文表达。这题按收录的参考写法核对。</p>':''}
         <div class="degree-actions">${speak(q.answer)}${s.feedback==='wrong'?action('coach-retry','再写一次'):''}
         </div></div>`:''}
       <div class="degree-actions">
@@ -70,7 +128,9 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
   function guidedBody(s,q) {
     if (s.phase==='learn') {
       return `<h3>${data.kind==='words'?'拆开看拼写':'拆开看意思'}</h3>${studyParts(q)}
-        <p>${esc(q.note)}</p>${example(q)}
+        ${q.ipa?`<p class="degree-meta">${esc(q.ipa)}</p>`:''}
+        ${!q.example?`<div class="degree-vocab-example"><p lang="en">${esc(q.answer)}</p>${speak(q.answer)}</div>`:''}
+        <p>${esc(q.note)}</p>${example(q)}${sourceLine(q)}
         <div class="degree-actions">${action('coach-listen','进入听读','primary')}</div>`;
     }
     if (s.phase==='listen') {
@@ -87,19 +147,32 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
     const guided=data.mode==='guided';
     const done=(data.completed[key] || []).length;
     const intro=guided?'先拆开学习和听读，再点击词块拼写。最后可以试着自己写。':'先看中文，自己写英文。提交后看参考答案和讲解。';
-    return `<h1>拆词拼句</h1>
-      ${card(`${choose('练习模式','coach-mode',modes,data.mode)}
-        ${choose('练习内容','coach-kind',kinds,data.kind)}
-        <p class="degree-meta">${intro}</p>`)}
+    const selectors=card(`${choose('练习模式','coach-mode',modes,data.mode)}
+      ${choose('练习内容','coach-kind',kinds,data.kind)}
+      <p class="degree-meta">${intro}</p>`);
+    if (!list) {
+      if (!wordsFailed) loadWordLessons();
+      return '<h1>拆词拼句</h1>'+selectors+card(wordsFailed
+        ? `<h2>词库没有加载出来</h2>${action('coach-reload-words','重新加载词库','primary')}`
+        : '<p role="status">正在打开学位英语词库…</p>');
+    }
+    const find=`<details class="degree-coach-search" ${search?'open':''}><summary>查找练习</summary>
+      <label for="degree-coach-search">输入中文或英文</label>
+      <input id="degree-coach-search" type="search" value="${esc(search)}" autocomplete="off">
+      <div id="degree-coach-search-results">${searchResults()}</div></details>`;
+    const sequence=orderFor();
+    return `<h1>拆词拼句</h1>${selectors}
       ${s?(()=>{
         const q=list[s.index];
+        const position=sequence?sequence.indexOf(s.index):s.index;
         return card(`${guided?steps(s.phase):''}
-          <div class="degree-meta">第 ${s.index+1} / ${list.length} 条 · 本模式已完成 ${done} 条</div>
+          <div class="degree-meta">第 ${position+1} / ${list.length} 条 · 本模式已完成 ${done} 条</div>
           <h2 class="degree-coach-prompt">${esc(q.zh)}</h2>
           ${guided?guidedBody(s,q):typed(s,q,false)}`);
       })():card(`<h2>${guided?'开始带辅助学习':'开始独立练习'}</h2>
-        <p>有 ${list.length} 条练习，可以随时切换模式。</p>
-        ${action('coach-start','开始练习','primary')}`)}`;
+        <p>共 ${list.length.toLocaleString('zh-CN')} 条，按由易到难的顺序开始。也可以直接查找想练的内容。</p>
+        ${action('coach-start','开始练习','primary')}`)}
+      ${card(find)}`;
   }
   function begin(index) {
     const key=currentKey();
@@ -131,8 +204,10 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
     const s=data.sessions[key];
     const guided=data.mode==='guided';
     if (name==='coach-mode' && modes.some(([mode])=>mode===index)) data.mode=index;
-    else if (name==='coach-kind' && kinds.some(([kind])=>kind===index)) data.kind=index;
-    else if (name==='coach-start') begin(0);
+    else if (name==='coach-kind' && kinds.some(([kind])=>kind===index)) {data.kind=index;search='';}
+    else if (name==='coach-reload-words') loadWordLessons(true);
+    else if (name==='coach-start' && lessons()) begin(orderFor()?.[0] || 0);
+    else if (name==='coach-jump' && lessons()?.[Number(index)]) {search='';begin(Number(index));}
     else if (!s) return;
     else {
       const q=lessons()[s.index];
@@ -155,11 +230,14 @@ window.createDegreeCoach = ({state, esc, action, card, save, render}) => {
         if (s.feedback==='correct') complete(s);
       }
       if (name==='coach-retry') {s.feedback='';s.draft='';}
-      if (name==='coach-next') begin(s.index+1);
+      if (name==='coach-next') {
+        const order=orderFor();
+        begin(order?order[(order.indexOf(s.index)+1)%order.length]:s.index+1);
+      }
     }
     save();
     render();
   }
-  return {view,handle,setDraft};
+  return {view,handle,setDraft,setSearch};
 };
 
