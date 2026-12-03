@@ -1,5 +1,6 @@
-(() => {
-  'use strict';
+'use strict';
+
+window.mountEnglishStudy = (options={}) => {
   let words=[];
   let wordInfo={};
   let vocabulary;
@@ -9,10 +10,12 @@
   let coach;
   let coachLoad;
   let coachFailed=false;
-  const main = document.querySelector('#degree-main');
-  const becCoach=document.documentElement.dataset.studyTrack==='bec' ||
-    new URLSearchParams(location.search).get('track')==='bec';
-  if (becCoach) {
+  const host=options.host || document;
+  const integrated=Boolean(options.host);
+  const main=host.querySelector('#degree-main');
+  const becCoach=integrated?options.track==='bec':new URLSearchParams(location.search).get('track')==='bec';
+  let disposed=false;
+  if (becCoach && !integrated) {
     document.title='BEC 拆词拼句 · 每天一点英语';
     document.querySelector('.degree-brand').textContent='BEC 起步';
     document.querySelector('.degree-nav').remove();
@@ -32,7 +35,7 @@
     ['cloze','语篇完形'], ['translation','英译汉'], ['writing','写作']
   ];
   const fullBank = [];
-  window.DEGREE_BANK_PARTS = {};
+  window.DEGREE_BANK_PARTS = window.DEGREE_BANK_PARTS || {};
   let bankLoad;
   let bankFailed = false;
   let draftTimer;
@@ -53,9 +56,9 @@
   const letter = n => 'ABCDEFGHIJKL'[n];
   const action = (name,label,cls='',attrs='') => `<button type="button" data-action="${name}" class="${cls}" ${attrs}>${label}</button>`;
   const card = html => `<section class="degree-card">${html}</section>`;
-  const embedded=window.frameElement?.id==='bec-degree-frame';
-  let embeddedRoute='beginner';
-  const route = () => becCoach?'coach':embedded?embeddedRoute:location.hash.slice(1) || 'beginner';
+  let sectionRoute=options.initialRoute || 'beginner';
+  const route = () => becCoach?'coach':integrated?sectionRoute:location.hash.slice(1) || 'beginner';
+  const assetBase=options.assetBase || document.baseURI;
   const getWrong = () => [...byId.values()].filter(q => state.history[q.id]?.status === 'wrong');
   const sessions = { beginner:'零基础练习', wrong:'错题重练' };
   function save() {
@@ -63,8 +66,8 @@
     catch (_) { storageFailed = true; }
   }
   function go(page) {
-    if (embedded) {
-      embeddedRoute=page;
+    if (integrated) {
+      sectionRoute=page;
       render();
       window.scrollTo(0,0);
     } else if (route() === page) render();
@@ -129,7 +132,7 @@
   function loadScript(path,retry) {
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      const url=new URL(path,document.baseURI);
+      const url=new URL(path,assetBase);
       if (retry) url.searchParams.set('retry',String(Date.now()));
       script.src=url.href;
       const timeout=setTimeout(fail,15000);
@@ -571,9 +574,10 @@
     clock.textContent=`剩余 ${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
   }
   function render() {
+    if (disposed) return;
     const page=route();
     const views={beginner,bank:bankPage,coach:coachPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
-    document.querySelectorAll('.degree-nav a').forEach(a=>{
+    host.querySelectorAll('.degree-nav a').forEach(a=>{
       if (a.getAttribute('href') === '#'+page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     });
@@ -581,7 +585,7 @@
     updateDraftCount();
     updateClock();
     if (focusOnQuestion) {
-      document.querySelector('#degree-question')?.focus();
+      main.querySelector('#degree-question')?.focus();
       focusOnQuestion=false;
     }
   }
@@ -592,7 +596,7 @@
     if (e.target.id==='degree-search') {
       wordSearch=e.target.value;
       wordLimit=40;
-      document.querySelector('#degree-results').innerHTML=searchResult();
+      main.querySelector('#degree-results').innerHTML=searchResult();
     } else if (e.target.id==='degree-response' && state.session && !state.session.done) {
       state.session.responses[state.session.ids[state.session.cursor]]=e.target.value;
       updateDraftCount();
@@ -621,7 +625,8 @@
     render();
     main.querySelector('[data-quiz-size]')?.focus({preventScroll:true});
   });
-  document.addEventListener('visibilitychange',()=>{ if (document.hidden) save(); });
+  const onVisibility=()=>{if (document.hidden) save();};
+  document.addEventListener('visibilitychange',onVisibility);
   main.addEventListener('click',event=>{
     const button=event.target.closest('button[data-action]');
     if (!button) return;
@@ -694,20 +699,27 @@
     save();
     render();
   });
-  if (embedded) {
-    document.addEventListener('click',event=>{
-      const link=event.target.closest('a');
-      if (!link) return;
-      const path=link.getAttribute('href');
-      if (path?.startsWith('#')) {
-        event.preventDefault();
-        go(path.slice(1) || 'beginner');
-      } else if (path==='../' && link.closest('.degree-top')) {
-        event.preventDefault();
-        window.parent.document.dispatchEvent(new Event('bec-degree-close'));
-      }
-    });
-  } else window.addEventListener('hashchange',render);
-  setInterval(updateClock,1000);
+  const onLink=event=>{
+    const path=event.target.closest('a')?.getAttribute('href');
+    if (path?.startsWith('#')) {
+      event.preventDefault();
+      go(path.slice(1) || 'beginner');
+    }
+  };
+  if (integrated) host.addEventListener('click',onLink);
+  else window.addEventListener('hashchange',render);
+  const clock=setInterval(updateClock,1000);
   render();
-})();
+  return {
+    route,
+    dispose() {
+      disposed=true;
+      clearInterval(clock);
+      clearTimeout(draftTimer);
+      document.removeEventListener('visibilitychange',onVisibility);
+      if (integrated) host.removeEventListener('click',onLink);
+      else window.removeEventListener('hashchange',render);
+      save();
+    }
+  };
+};
