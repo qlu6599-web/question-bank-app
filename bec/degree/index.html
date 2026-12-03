@@ -7,19 +7,19 @@
 <title>学位英语备考 · 每天一点英语</title>
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="./mobile.css">
-<link rel="stylesheet" href="./degree.css?v=5">
+<link rel="stylesheet" href="./degree.css?v=6">
 </head>
 <body class="degree">
 <div class="degree-shell">
 <header class="degree-top"><a class="degree-brand" href="../">每天一点英语</a><a href="../">返回 BEC</a></header>
 <nav class="degree-nav" aria-label="学位英语导航">
-<a href="#beginner">今日</a><a href="#bank">题库</a><a href="#vocab">记词</a><a href="#review">错题</a><a href="#words">词库</a>
+<a href="#beginner">今日</a><a href="#bank">题库</a><a href="#vocab">记词</a><a href="#coach">拼句</a><a href="#review">错题</a><a href="#words">词库</a>
 </nav>
 <main id="degree-main">
   <section class="degree-card" id="degree-startup">
     <h1>学位英语备考</h1>
     <p id="degree-startup-status" role="status">正在打开学习页面…</p>
-    <div class="degree-actions"><a class="chip" href="?refresh=8#beginner">重新打开</a><a class="chip" href="../">返回 BEC</a></div>
+    <div class="degree-actions"><a class="chip" href="?refresh=9#beginner">重新打开</a><a class="chip" href="../">返回 BEC</a></div>
   </section>
 </main>
 </div>
@@ -125,6 +125,9 @@ window.DEGREE_BEGINNER = [
   let vocabulary;
   let vocabularyLoad;
   let vocabularyFailed=false;
+  let coach;
+  let coachLoad;
+  let coachFailed=false;
   const main = document.querySelector('#degree-main');
   const beginnerStages = window.DEGREE_BEGINNER;
   const defaultQuizSize = 3;
@@ -146,7 +149,7 @@ window.DEGREE_BEGINNER = [
   let bankFailed = false;
   let draftTimer;
   const storageKey = 'degree-study-v1';
-  let state = {bankSize:10, quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
+  let state = {coach:{mode:'guided',kind:'phrases',sessions:{},completed:{}}, bankSize:10, quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
   let storageFailed = false;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -272,6 +275,24 @@ window.DEGREE_BEGINNER = [
       });
     }).catch(()=>{vocabularyFailed=true;}).finally(()=>{vocabularyLoad=null;render();});
   }
+  function loadCoach(retry=false) {
+    if (coach || coachLoad) return;
+    coachFailed=false;
+    const assets=[
+      ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
+      ['createDegreeCoach','degree-coach.js?v=1']
+    ];
+    coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
+      .then(()=>{coach=window.createDegreeCoach({state,esc,action,card,save,render});})
+      .catch(()=>{coachFailed=true;}).finally(()=>{coachLoad=null;render();});
+  }
+  function coachPage() {
+    if (coach) return coach.view();
+    if (!coachFailed) loadCoach();
+    return '<h1>拆词拼句</h1>'+card(coachFailed
+      ? `<p>练习没加载出来。</p>${action('load-coach','重新加载','primary')}`
+      : '<p role="status">正在打开练习…</p>');
+  }
   function vocabularyPage(asWords) {
     if (vocabulary) return asWords?wordView():vocabulary.view();
     if (!vocabularyFailed) loadVocabulary();
@@ -368,7 +389,7 @@ window.DEGREE_BEGINNER = [
           : rounds.length?action('more-beginner','继续练新一轮','primary')
           : action('beginner',`开始今日 ${quizSize(level)} 题`,'primary')}
         ${rounds.length&&!pending?action('beginner','查看上一轮结果','secondary'):''}
-        <a class="degree-vocab-link" href="#vocab">练习记词</a><a class="degree-vocab-link" href="#bank">刷完整题库</a></div>
+        <a class="degree-vocab-link" href="#vocab">练习记词</a><a class="degree-vocab-link" href="#bank">刷完整题库</a><a class="degree-vocab-link" href="#coach">拆词拼句</a></div>
         ${pending?`<progress aria-label="本轮练习进度" max="${active.ids.length}" value="${count}"></progress>`:''}
         <div class="degree-meta">今天已完成 ${total} 题${pending?` · 本轮已答 ${count} / ${active.ids.length} 题`:''} · ${esc(title)}</div>
       </section>
@@ -633,7 +654,7 @@ window.DEGREE_BEGINNER = [
   }
   function render() {
     const page=route();
-    const views={beginner,bank:bankPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
+    const views={beginner,bank:bankPage,coach:coachPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
     document.querySelectorAll('.degree-nav a').forEach(a=>{
       if (a.getAttribute('href') === '#'+page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -647,6 +668,7 @@ window.DEGREE_BEGINNER = [
     }
   }
   main.addEventListener('input',e=>{
+    if (e.target.id==='degree-coach-answer') coach?.setDraft(e.target.value);
     if (e.target.matches('[data-vocab-size]')) e.target.setCustomValidity('');
     if (e.target.id==='degree-search') {
       wordSearch=e.target.value;
@@ -658,6 +680,11 @@ window.DEGREE_BEGINNER = [
       clearTimeout(draftTimer);
       draftTimer=setTimeout(save,200);
     }
+  });
+  main.addEventListener('submit',e=>{
+    if (e.target.id!=='degree-coach-form') return;
+    e.preventDefault();
+    coach?.handle('coach-submit');
   });
   main.addEventListener('change',e=>{
     if (e.target.matches('[data-vocab-size]')) {
@@ -691,6 +718,8 @@ window.DEGREE_BEGINNER = [
       return;
     }
     if (a==='load-bank') { loadBank(true); render(); return; }
+    if (a==='load-coach') { loadCoach(true); render(); return; }
+    if (a.startsWith('coach-')) { coach?.handle(a,index); return; }
     if (a==='load-vocabulary') { loadVocabulary(true); render(); return; }
     if (a==='start-bank') { startBank(index); return; }
     if (a.startsWith('vocab-')) { vocabulary.handle(a,word); return; }

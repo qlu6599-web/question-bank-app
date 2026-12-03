@@ -5,6 +5,9 @@
   let vocabulary;
   let vocabularyLoad;
   let vocabularyFailed=false;
+  let coach;
+  let coachLoad;
+  let coachFailed=false;
   const main = document.querySelector('#degree-main');
   const beginnerStages = window.DEGREE_BEGINNER;
   const defaultQuizSize = 3;
@@ -26,7 +29,7 @@
   let bankFailed = false;
   let draftTimer;
   const storageKey = 'degree-study-v1';
-  let state = {bankSize:10, quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
+  let state = {coach:{mode:'guided',kind:'phrases',sessions:{},completed:{}}, bankSize:10, quizSize:defaultQuizSize, quizLanguage:'zh', history:{}, savedWords:{}, beginnerDays:{}, vocabulary:{progress:{},saved:[],session:null}, parked:{}, session:null};
   let storageFailed = false;
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -152,6 +155,24 @@
       });
     }).catch(()=>{vocabularyFailed=true;}).finally(()=>{vocabularyLoad=null;render();});
   }
+  function loadCoach(retry=false) {
+    if (coach || coachLoad) return;
+    coachFailed=false;
+    const assets=[
+      ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
+      ['createDegreeCoach','degree-coach.js?v=1']
+    ];
+    coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
+      .then(()=>{coach=window.createDegreeCoach({state,esc,action,card,save,render});})
+      .catch(()=>{coachFailed=true;}).finally(()=>{coachLoad=null;render();});
+  }
+  function coachPage() {
+    if (coach) return coach.view();
+    if (!coachFailed) loadCoach();
+    return '<h1>拆词拼句</h1>'+card(coachFailed
+      ? `<p>练习没加载出来。</p>${action('load-coach','重新加载','primary')}`
+      : '<p role="status">正在打开练习…</p>');
+  }
   function vocabularyPage(asWords) {
     if (vocabulary) return asWords?wordView():vocabulary.view();
     if (!vocabularyFailed) loadVocabulary();
@@ -248,7 +269,7 @@
           : rounds.length?action('more-beginner','继续练新一轮','primary')
           : action('beginner',`开始今日 ${quizSize(level)} 题`,'primary')}
         ${rounds.length&&!pending?action('beginner','查看上一轮结果','secondary'):''}
-        <a class="degree-vocab-link" href="#vocab">练习记词</a><a class="degree-vocab-link" href="#bank">刷完整题库</a></div>
+        <a class="degree-vocab-link" href="#vocab">练习记词</a><a class="degree-vocab-link" href="#bank">刷完整题库</a><a class="degree-vocab-link" href="#coach">拆词拼句</a></div>
         ${pending?`<progress aria-label="本轮练习进度" max="${active.ids.length}" value="${count}"></progress>`:''}
         <div class="degree-meta">今天已完成 ${total} 题${pending?` · 本轮已答 ${count} / ${active.ids.length} 题`:''} · ${esc(title)}</div>
       </section>
@@ -513,7 +534,7 @@
   }
   function render() {
     const page=route();
-    const views={beginner,bank:bankPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
+    const views={beginner,bank:bankPage,coach:coachPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
     document.querySelectorAll('.degree-nav a').forEach(a=>{
       if (a.getAttribute('href') === '#'+page) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -527,6 +548,7 @@
     }
   }
   main.addEventListener('input',e=>{
+    if (e.target.id==='degree-coach-answer') coach?.setDraft(e.target.value);
     if (e.target.matches('[data-vocab-size]')) e.target.setCustomValidity('');
     if (e.target.id==='degree-search') {
       wordSearch=e.target.value;
@@ -538,6 +560,11 @@
       clearTimeout(draftTimer);
       draftTimer=setTimeout(save,200);
     }
+  });
+  main.addEventListener('submit',e=>{
+    if (e.target.id!=='degree-coach-form') return;
+    e.preventDefault();
+    coach?.handle('coach-submit');
   });
   main.addEventListener('change',e=>{
     if (e.target.matches('[data-vocab-size]')) {
@@ -571,6 +598,8 @@
       return;
     }
     if (a==='load-bank') { loadBank(true); render(); return; }
+    if (a==='load-coach') { loadCoach(true); render(); return; }
+    if (a.startsWith('coach-')) { coach?.handle(a,index); return; }
     if (a==='load-vocabulary') { loadVocabulary(true); render(); return; }
     if (a==='start-bank') { startBank(index); return; }
     if (a.startsWith('vocab-')) { vocabulary.handle(a,word); return; }
