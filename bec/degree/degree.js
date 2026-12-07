@@ -49,6 +49,10 @@ window.mountEnglishStudy = (options={}) => {
   let wordSearch = '';
   let wordLimit = 40;
   let focusOnQuestion = false;
+  let glossDictionary;
+  let glossPress;
+  let glossAnchor;
+  let glossPopup;
 
   const day = () => new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Shanghai'});
   const indexOfDay = () => Math.max(0, (Date.parse(day()) - Date.parse('2026-12-02')) / 86400000);
@@ -86,11 +90,16 @@ window.mountEnglishStudy = (options={}) => {
     const passed = Object.entries(state.beginnerDays).filter(([key,record]) => key < date && passedDay(record)).length;
     return {passed,level:Math.min(Math.floor(passed/daysPerStage),beginnerStages.length-1)};
   }
-  function makeDeck(level, amount) {
-    return beginnerStages[level].questions.slice().sort((a,b)=>{
+  function makeDeck(level, amount, completed=[]) {
+    const lastRound = new Map();
+    completed.forEach((round,index)=>round.ids.forEach(id=>lastRound.set(id,index)));
+    return beginnerQuestions.slice().sort((a,b)=>{
       const left = state.history[a.id];
       const right = state.history[b.id];
-      return (Boolean(left)-Boolean(right)) || (left?.at || 0)-(right?.at || 0)
+      return (lastRound.get(a.id) ?? -1)-(lastRound.get(b.id) ?? -1)
+        || (Boolean(left)-Boolean(right))
+        || Math.abs(a.level-level)-Math.abs(b.level-level)
+        || (left?.at || 0)-(right?.at || 0)
         || (left?.attempts || 0)-(right?.attempts || 0);
     }).slice(0,amount).map(q => q.id);
   }
@@ -186,6 +195,71 @@ window.mountEnglishStudy = (options={}) => {
         };
       });
   }
+  const glossKey = word => word.toLowerCase().replace(/’/g,"'");
+  function glossText(text,tiles=[]) {
+    const meanings=new Map(tiles.filter(([,zh])=>zh).map(([en,zh])=>[glossKey(en),zh]));
+    return String(text ?? '').split(/([A-Za-z]+(?:['’\-][A-Za-z]+)*)/).map((piece,i)=>{
+      if (i%2===0) return esc(piece);
+      return `<button type="button" class="degree-gloss-word" data-gloss-word="${esc(piece)}" data-gloss-meaning="${esc(meanings.get(glossKey(piece)))}">${esc(piece)}</button>`;
+    }).join('');
+  }
+  const commonGlosses = {
+    a:'一个；一位',an:'一个；一位',the:'这；那（定冠词）',i:'我',am:'是（跟 I 连用）',is:'是；在',
+    are:'是；在',was:'是；在（过去式）',were:'是；在（过去式）',my:'我的',your:'你的；你们的',
+    his:'他的',her:'她；她的',our:'我们的',their:'他们的',it:'它；这件事',its:'它的',to:'到；朝；也用在动词前',
+    of:'……的',and:'和；并且',or:'或者；还是',in:'在……里',on:'在……上；在（某天）',at:'在（时间或地点）',
+    "i'm":'我是；我在',"i've":'我已经',"you're":'你是；你们是',"it's":'它是；这件事是',"that's":'那是',
+    "what's":'是什么（what is）',"i'll":'我会（I will）',"don't":'不（do not）',"doesn't":'不（does not）',
+    "can't":'不能（cannot）',did:'做（do 的过去式）；也用于一般过去时的疑问句',
+    went:'去（go 的过去式）',gone:'去了（go 的过去分词）',bought:'买（buy 的过去式或过去分词）',
+    wore:'穿；戴（wear 的过去式）',taken:'拿；带走（take 的过去分词）',won:'赢（win 的过去式或过去分词）',
+    got:'得到；变得（get 的过去式或过去分词）',cheaper:'更便宜（cheap 的比较级）'
+  };
+  function clearGlossPress() {
+    clearTimeout(glossPress?.timer);
+    glossPress=undefined;
+  }
+  function closeGloss() {
+    clearGlossPress();
+    glossAnchor?.removeAttribute('aria-describedby');
+    glossPopup?.remove();
+    glossAnchor=glossPopup=undefined;
+  }
+  function showGloss(anchor) {
+    if ((glossAnchor===anchor && !glossPopup.dataset.retry) || !main.contains(anchor)) return;
+    closeGloss();
+    const popup=document.createElement('span');
+    popup.id='degree-word-gloss';
+    popup.className='degree-word-gloss';
+    popup.lang='zh-CN';
+    popup.setAttribute('role','status');
+    main.append(popup);
+    glossAnchor=anchor;
+    glossPopup=popup;
+    anchor.setAttribute('aria-describedby',popup.id);
+    const show=meaning=>{
+      if (glossPopup!==popup || !main.contains(anchor)) return;
+      popup.textContent=meaning;
+      const rect=anchor.getBoundingClientRect();
+      popup.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-popup.offsetWidth-8))+'px';
+      popup.style.top=rect.bottom+5+'px';
+    };
+    const word=glossKey(anchor.dataset.glossWord);
+    const known=anchor.dataset.glossMeaning || (Object.hasOwn(commonGlosses,word)?commonGlosses[word]:'');
+    if (known) { show(known); return; }
+    show('正在查词…');
+    glossDictionary ||= (becCoach?loadBecDictionary:loadDictionary)(true)
+      .then(({wordInfo})=>wordInfo).catch(error=>{glossDictionary=undefined;throw error;});
+    glossDictionary.then(info=>{
+      const candidates=[word,word.replace(/ies$/,'y'),word.replace(/('s|es|s)$/,''),
+        word.replace(/s$/,''),word.replace(/(ed|ing)$/,''),word.replace(/(ed|ing)$/,'e')];
+      const meaning=candidates.map(key=>Object.hasOwn(info,key)?info[key]?.zh:'').find(Boolean);
+      show(meaning || '词库暂未收录这个词的中文释义');
+    }).catch(()=>{
+      popup.dataset.retry='true';
+      show('词库加载失败，重新点这个词可再试');
+    });
+  }
   function loadCoach(retry=false) {
     if (coach || coachLoad) return;
     coachFailed=false;
@@ -193,11 +267,11 @@ window.mountEnglishStudy = (options={}) => {
       ['DEGREE_COACH_LESSONS','degree-coach-lessons.js?v=1'],
       ['DEGREE_COACH_EXTRA_PHRASES','degree-coach-extra.js?v=1']
     ];
-    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=5']];
+    const assets=[...lessons,['createDegreeCoach','degree-coach.js?v=6']];
     coachLoad=Promise.all(assets.map(([key,path])=>window[key]?Promise.resolve():loadScript(path,retry)))
       .then(()=>{
         coach=window.createDegreeCoach({
-          state,esc,action,card,save,render,
+          state,esc,action,card,save,render,glossText,
           loadDictionary:becCoach?loadBecDictionary:loadDictionary,
           base:becCoach?window.BEC_COACH_LESSONS:window.DEGREE_COACH_LESSONS,
           extras:becCoach?[]:window.DEGREE_COACH_EXTRA_PHRASES,
@@ -303,7 +377,7 @@ window.mountEnglishStudy = (options={}) => {
     return `<section class="degree-card degree-hero">
         <div class="degree-meta">学位英语 · 自选题量</div>
         <h1>零基础模式</h1>
-        <p>每轮可以自己选做几题，做完随时继续。优先练没做过的题，做完本阶段的题后会循环复习。</p>
+        <p>每轮可以自己选题量。新一轮优先选今天没做过的题，当前阶段的题不够时会从其他零基础阶段补题。</p>
         ${languagePicker()}
         ${sizePicker(level,pending?'下轮题量':'每轮题量')}
         <div class="degree-actions">${pending?action('beginner','继续本轮练习','primary')
@@ -335,7 +409,7 @@ window.mountEnglishStudy = (options={}) => {
         responses:{...last.responses},done:true});
       return;
     }
-    const ids = makeDeck(record.level,quizSize(record.level));
+    const ids = makeDeck(record.level,quizSize(record.level),completed);
     let round = 0;
     if (completed.length) {
       const extraRounds=record.extraRounds || (record.extraRounds=[]);
@@ -418,8 +492,8 @@ window.mountEnglishStudy = (options={}) => {
     ${card(`<h2>今日 10 词</h2><ul class="degree-words">${wordRows(todays)}</ul>`)}
     ${marked.length ? card(`<h2>已标记 ${marked.length} 词</h2><ul class="degree-words">${wordRows(marked)}</ul>`) : ''}`;
   }
-  function bilingual(en,zh,display='span') {
-    return `<${display} class="degree-bilingual"><span lang="en">${esc(en)}</span><span class="degree-translation" lang="zh-CN">${esc(zh)}</span></${display}>`;
+  function bilingual(en,zh,display='span',lookup=false) {
+    return `<${display} class="degree-bilingual"><span lang="en">${lookup?glossText(en):esc(en)}</span><span class="degree-translation" lang="zh-CN">${esc(zh)}</span></${display}>`;
   }
   function englishPrompt(q) {
     if (q.prompt.startsWith('选一句打招呼')) return 'Choose the best greeting.';
@@ -432,9 +506,9 @@ window.mountEnglishStudy = (options={}) => {
   function beginnerFeedback(q,answer,showChinese) {
     const correct = letter(q.answer);
     const explanation = `
-      ${bilingual(q.options[q.answer],q.optionsZh[q.answer],'p')}
+      ${bilingual(q.options[q.answer],q.optionsZh[q.answer],'p',true)}
       <h3>逐句看意思</h3>
-      <ul class="degree-sentence-list">${q.lines.map(([en,zh]) => `<li>${bilingual(en,zh)}</li>`).join('')}</ul>
+      <ul class="degree-sentence-list">${q.lines.map(([en,zh]) => `<li>${bilingual(en,zh,'span',true)}</li>`).join('')}</ul>
       <h3>为什么选 ${correct}</h3>
       <p>${esc(q.explain)}</p>`;
     if (showChinese) {
@@ -483,7 +557,7 @@ window.mountEnglishStudy = (options={}) => {
     return `<h1>${heading}</h1>
       ${card(`<h2>${score}</h2>
       <p>已作答或自评 ${attempted.length} / ${s.ids.length} 题。${isMock?' 英译汉和写作共 20 分，可对照参考答案自评。':''}</p>
-      ${isBeginner?`<div class="degree-actions">${sizePicker(byId.get(s.ids[0]).level,'下轮题量')}
+      ${isBeginner?`<div class="degree-actions">${sizePicker(state.beginnerDays[s.date]?.level ?? byId.get(s.ids[0]).level,'下轮题量')}
         ${action('more-beginner','继续练新一轮','primary')}</div>`:''}
       <div class="degree-actions">${isBeginner?'<a class="chip degree-vocab-cta" href="#vocab">记今天的词</a>':''}
       <a class="chip" href="#${isBeginner?'beginner':'bank'}">${isBeginner?'回到今日':'回到完整题库'}</a>
@@ -527,7 +601,8 @@ window.mountEnglishStudy = (options={}) => {
       ${q.kind==='写作'?'<p class="degree-meta" id="degree-wordcount"></p>':''}
       ${!timed&&!revealed?action('reveal',q.kind==='写作'?'查看参考范文':'查看参考译文'):''}`;
     const title=q.beginner?(showChinese?q.prompt:englishPrompt(q)):q.stem;
-    const lines=q.beginner?`<div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p'):`<p class="degree-bilingual"><span lang="en">${esc(en)}</span></p>`).join('')}</div>`:renderPassage(q);
+    const lines=q.beginner?`<div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p',true):`<p class="degree-bilingual"><span lang="en">${glossText(en)}</span></p>`).join('')}</div>
+      <p class="degree-meta">长按生词可看中文。</p>`:renderPassage(q);
     const last=s.cursor===s.ids.length-1;
     const ready=!isBeginner || s.ids.every(id=>Number.isInteger(s.responses[id]));
     const finishLabel=timed?'交卷':last?'看本轮结果':'结束本轮';
@@ -575,6 +650,7 @@ window.mountEnglishStudy = (options={}) => {
   }
   function render() {
     if (disposed) return;
+    closeGloss();
     const page=route();
     const views={beginner,bank:bankPage,coach:coachPage,review,words:()=>vocabularyPage(true),vocab:()=>vocabularyPage(false),quiz};
     host.querySelectorAll('.degree-nav a').forEach(a=>{
@@ -627,7 +703,27 @@ window.mountEnglishStudy = (options={}) => {
   });
   const onVisibility=()=>{if (document.hidden) save();};
   document.addEventListener('visibilitychange',onVisibility);
+  main.addEventListener('pointerdown',event=>{
+    const anchor=event.target.closest('[data-gloss-word]');
+    if (!anchor || !event.isPrimary || event.button!==0) return;
+    clearGlossPress();
+    glossPress={x:event.clientX,y:event.clientY,timer:setTimeout(()=>showGloss(anchor),480)};
+  });
+  main.addEventListener('pointermove',event=>{
+    if (glossPress && Math.hypot(event.clientX-glossPress.x,event.clientY-glossPress.y)>10) clearGlossPress();
+  });
+  for (const eventName of ['pointerup','pointercancel']) main.addEventListener(eventName,clearGlossPress);
+  main.addEventListener('contextmenu',event=>{
+    if (event.target.closest('[data-gloss-word]')) event.preventDefault();
+  });
+  main.addEventListener('keydown',event=>{
+    if (event.key==='Escape') closeGloss();
+  });
+  window.addEventListener('scroll',closeGloss,true);
   main.addEventListener('click',event=>{
+    const glossWord=event.target.closest('[data-gloss-word]');
+    if (glossWord) { showGloss(glossWord); return; }
+    closeGloss();
     const button=event.target.closest('button[data-action]');
     if (!button) return;
     const {action:a,index,word}=button.dataset;
@@ -716,6 +812,8 @@ window.mountEnglishStudy = (options={}) => {
       disposed=true;
       clearInterval(clock);
       clearTimeout(draftTimer);
+      closeGloss();
+      window.removeEventListener('scroll',closeGloss,true);
       document.removeEventListener('visibilitychange',onVisibility);
       if (integrated) host.removeEventListener('click',onLink);
       else window.removeEventListener('hashchange',render);

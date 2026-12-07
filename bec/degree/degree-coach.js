@@ -1,6 +1,6 @@
 'use strict';
 
-window.createDegreeCoach = ({state, esc, action, card, save, render, loadDictionary, base, extras, name, sourceLabel}) => {
+window.createDegreeCoach = ({state, esc, action, card, save, render, glossText, loadDictionary, base, extras, name, sourceLabel}) => {
   const data=state.coach;
   const modes=[['guided','带辅助'],['solo','独立练习']];
   const kinds=[['phrases','短语和句子'],['words','单词拼写']];
@@ -75,12 +75,12 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
   }
   function example(q) {
     if (!q.example) return '';
-    return `<div class="degree-vocab-example"><p lang="en">${esc(q.example)}</p>
+    return `<div class="degree-vocab-example"><p lang="en">${glossText(q.example,q.tiles)}</p>
       <p class="degree-translation">${esc(q.exampleZh)}</p>${speak(q.example,'听例句')}</div>`;
   }
   function studyParts(q) {
     return `<ul class="degree-coach-parts">${q.tiles.map(([en,zh])=>
-      `<li><strong lang="en">${esc(en)}</strong>${zh?`<span>${esc(zh)}</span>`:''}</li>`).join('')}</ul>`;
+      `<li><strong lang="en">${data.kind==='phrases'?glossText(en,q.tiles):esc(en)}</strong>${zh?`<span>${esc(zh)}</span>`:''}</li>`).join('')}</ul>`;
   }
   function steps(phase) {
     return `<ol class="degree-coach-steps" aria-label="学习步骤">${phases.map(([key,label])=>
@@ -104,7 +104,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
       ${canReveal?action('coach-reveal',eye,'degree-coach-eye',
         `id="degree-coach-reveal" aria-label="${label}" title="${label}" aria-expanded="${visible}" aria-controls="degree-coach-preview"`):''}
       </div>
-      ${canReveal?`<p id="degree-coach-preview" class="degree-coach-tip" ${visible?'':'hidden'}>${visible?`参考答案 <strong lang="en">${esc(q.answer)}</strong>`:''}</p>`:''}`;
+      ${canReveal?`<p id="degree-coach-preview" class="degree-coach-tip" ${visible?'':'hidden'}>${visible?`参考答案 <strong lang="en">${glossText(q.answer,q.tiles)}</strong>`:''}</p>`:''}`;
   }
   function answerForm(draft,checked) {
     return `<form id="degree-coach-form" class="degree-coach-form">
@@ -133,7 +133,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     return `${answerForm(s.draft,checked)}
       ${checked?`<div class="degree-feedback" role="status">
         <strong>${message}</strong>
-        <p>参考答案 <strong lang="en">${esc(q.answer)}</strong></p>
+        <p>参考答案 <strong lang="en">${glossText(q.answer,q.tiles)}</strong></p>
         <p>${esc(q.note)}</p>${sourceLine(q)}
         ${!guided&&s.feedback==='wrong'?'<p class="degree-meta">也可能有其他正确的英文表达。这题按收录的参考写法核对。</p>':''}
         <div class="degree-actions">${speak(q.answer)}${s.feedback==='wrong'?action('coach-retry','再写一次'):''}
@@ -151,7 +151,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
         <div class="degree-actions">${action('coach-listen','进入听读','primary')}</div>`;
     }
     if (s.phase==='listen') {
-      return `<h3>听完整英文，跟读一遍</h3><p class="degree-coach-answer" lang="en">${esc(q.answer)}</p>
+      return `<h3>听完整英文，跟读一遍</h3><p class="degree-coach-answer" lang="en">${glossText(q.answer,q.tiles)}</p>
         <div class="degree-actions">${speak(q.answer)}${action('coach-build','开始拼一拼','primary')}</div>`;
     }
     if (s.phase==='build') return fillAnswer(s,q);
@@ -166,7 +166,7 @@ window.createDegreeCoach = ({state, esc, action, card, save, render, loadDiction
     const intro=guided?'可以点击任一步骤。拼写或手写时，点小眼睛看答案。':'先看中文，自己写英文。提交后看参考答案和讲解。';
     const selectors=card(`${choose('练习模式','coach-mode',modes,data.mode)}
       ${choose('练习内容','coach-kind',kinds,data.kind)}
-      <p class="degree-meta">${intro}</p>`);
+      <p class="degree-meta">${intro} 长按英文单词可看中文。</p>`);
     if (!list) {
       if (!wordsFailed) loadWordLessons();
       return `<h1>${esc(name)}</h1>`+selectors+card(wordsFailed
