@@ -58,7 +58,7 @@
 .degree-path-list li[aria-current] {font-weight:700;color:#22694f}
 .degree #degree-question {margin-top:14px}
 .degree-bilingual {display:block}
-.degree-bilingual span {display:block}
+.degree-bilingual > span {display:block}
 .degree-translation {color:#426458;margin-top:2px}
 .degree-question-lines {padding:4px 13px;background:#f3f7f3;border-radius:12px}
 .degree-question-lines .degree-bilingual {margin:9px 0}
@@ -111,7 +111,9 @@
 .degree-coach-notice {padding:9px;background:#fff2d9;border-radius:8px;color:#573818}
 .degree-coach-answer {font-size:1.35rem;font-weight:700}
 .degree button.degree-gloss-word {display:inline;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;line-height:inherit;text-decoration:underline dotted;text-underline-offset:.18em;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none}
-.degree button.degree-gloss-word[aria-describedby] {background:#d4ecdf}
+.degree-options button[data-action="answer"]:has(.degree-gloss-word) {-webkit-touch-callout:none}
+.degree span.degree-gloss-word {display:inline;text-decoration:underline dotted;text-underline-offset:.18em;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.degree .degree-gloss-word[aria-describedby] {background:#d4ecdf}
 .degree-word-gloss {position:fixed;z-index:40;max-width:min(260px,calc(100vw - 16px));padding:7px 10px;border:1px solid #bdd8ca;border-radius:8px;background:#fff;color:#174b39;box-shadow:0 2px 8px #174b3926;font-size:.9rem;line-height:1.45;pointer-events:none}
 .degree-coach-form label {display:block;font-weight:650}
 

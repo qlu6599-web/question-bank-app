@@ -53,6 +53,7 @@ window.mountEnglishStudy = (options={}) => {
   let glossPress;
   let glossAnchor;
   let glossPopup;
+  let heldOption;
 
   const day = () => new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Shanghai'});
   const indexOfDay = () => Math.max(0, (Date.parse(day()) - Date.parse('2026-12-02')) / 86400000);
@@ -196,11 +197,12 @@ window.mountEnglishStudy = (options={}) => {
       });
   }
   const glossKey = word => word.toLowerCase().replace(/’/g,"'");
-  function glossText(text,tiles=[]) {
+  function glossText(text,tiles=[],insideOption=false) {
     const meanings=new Map(tiles.filter(([,zh])=>zh).map(([en,zh])=>[glossKey(en),zh]));
+    const tag=insideOption?'span':'button';
     return String(text ?? '').split(/([A-Za-z]+(?:['’\-][A-Za-z]+)*)/).map((piece,i)=>{
       if (i%2===0) return esc(piece);
-      return `<button type="button" class="degree-gloss-word" data-gloss-word="${esc(piece)}" data-gloss-meaning="${esc(meanings.get(glossKey(piece)))}">${esc(piece)}</button>`;
+      return `<${tag}${insideOption?'':' type="button"'} class="degree-gloss-word" data-gloss-word="${esc(piece)}" data-gloss-meaning="${esc(meanings.get(glossKey(piece)))}">${esc(piece)}</${tag}>`;
     }).join('');
   }
   const commonGlosses = {
@@ -518,7 +520,7 @@ window.mountEnglishStudy = (options={}) => {
       </div>`;
     }
     return `<div class="degree-feedback">
-      <p role="status" lang="en"><strong>${answer === q.answer?'Correct.':'Review this one.'} Answer ${correct}.</strong> ${esc(q.options[q.answer])}</p>
+      <p role="status" lang="en"><strong>${answer === q.answer?'Correct.':'Review this one.'} Answer ${correct}.</strong> ${glossText(q.options[q.answer])}</p>
       <details><summary>查看中文解析</summary>${explanation}</details>
     </div>`;
   }
@@ -594,15 +596,18 @@ window.mountEnglishStudy = (options={}) => {
     const options=q.options?`<div class="degree-options ${q.options.length>4?'bank':''}">${q.options.map((en,i)=>{
       const cls=revealed ? (i===q.answer?'choice-correct':i===answer?'choice-wrong':'') : i===answer?'choice-selected':'';
       const label = `${letter(i)}. ${en}`;
-      return action('answer',showChinese?bilingual(label,q.optionsZh[i]):`<span lang="en">${esc(label)}</span>`,cls,
-        `data-index="${i}" aria-pressed="${i===answer}" ${revealed?'disabled':''}`);
+      const english=q.beginner?`${letter(i)}. ${glossText(en,[],true)}`:esc(label);
+      const content=showChinese?`<span class="degree-bilingual"><span lang="en">${english}</span>
+        <span class="degree-translation" lang="zh-CN">${esc(q.optionsZh[i])}</span></span>`:`<span lang="en">${english}</span>`;
+      const locked=revealed?(q.beginner?'aria-disabled="true"':'disabled'):'';
+      return action('answer',content,cls,`data-index="${i}" aria-pressed="${i===answer}" ${locked}`);
     }).join('')}</div>`:`<label for="degree-response"><strong>${q.kind==='写作'?'英文草稿':'我的译文'}</strong></label>
       <textarea id="degree-response" maxlength="20000" ${s.done?'readonly':''}>${esc(answer)}</textarea>
       ${q.kind==='写作'?'<p class="degree-meta" id="degree-wordcount"></p>':''}
       ${!timed&&!revealed?action('reveal',q.kind==='写作'?'查看参考范文':'查看参考译文'):''}`;
     const title=q.beginner?(showChinese?q.prompt:englishPrompt(q)):q.stem;
     const lines=q.beginner?`<div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p',true):`<p class="degree-bilingual"><span lang="en">${glossText(en)}</span></p>`).join('')}</div>
-      <p class="degree-meta">长按生词可看中文。</p>`:renderPassage(q);
+      <p class="degree-meta">长按题干或选项里的生词可看中文。</p>`:renderPassage(q);
     const last=s.cursor===s.ids.length-1;
     const ready=!isBeginner || s.ids.every(id=>Number.isInteger(s.responses[id]));
     const finishLabel=timed?'交卷':last?'看本轮结果':'结束本轮';
@@ -704,10 +709,15 @@ window.mountEnglishStudy = (options={}) => {
   const onVisibility=()=>{if (document.hidden) save();};
   document.addEventListener('visibilitychange',onVisibility);
   main.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0) return;
+    heldOption=undefined;
     const anchor=event.target.closest('[data-gloss-word]');
-    if (!anchor || !event.isPrimary || event.button!==0) return;
+    if (!anchor) return;
     clearGlossPress();
-    glossPress={x:event.clientX,y:event.clientY,timer:setTimeout(()=>showGloss(anchor),480)};
+    glossPress={x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
+      heldOption=anchor.closest('button[data-action="answer"]');
+      showGloss(anchor);
+    },480)};
   });
   main.addEventListener('pointermove',event=>{
     if (glossPress && Math.hypot(event.clientX-glossPress.x,event.clientY-glossPress.y)>10) clearGlossPress();
@@ -717,15 +727,24 @@ window.mountEnglishStudy = (options={}) => {
     if (event.target.closest('[data-gloss-word]')) event.preventDefault();
   });
   main.addEventListener('keydown',event=>{
+    heldOption=undefined;
     if (event.key==='Escape') closeGloss();
   });
   window.addEventListener('scroll',closeGloss,true);
   main.addEventListener('click',event=>{
-    const glossWord=event.target.closest('[data-gloss-word]');
-    if (glossWord) { showGloss(glossWord); return; }
-    closeGloss();
     const button=event.target.closest('button[data-action]');
-    if (!button) return;
+    const glossWord=event.target.closest('[data-gloss-word]');
+    if (button && button===heldOption) {
+      heldOption=undefined;
+      event.preventDefault();
+      return;
+    }
+    if (glossWord && (!button || button.getAttribute('aria-disabled')==='true')) {
+      showGloss(glossWord);
+      return;
+    }
+    closeGloss();
+    if (!button || button.getAttribute('aria-disabled')==='true') return;
     const {action:a,index,word}=button.dataset;
     const s=state.session;
     const q=s && byId.get(s.ids[s.cursor]);
