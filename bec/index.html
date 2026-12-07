@@ -439,7 +439,7 @@ window.mountEnglishStudy = (options={}) => {
     const tag=insideOption?'span':'button';
     return String(text ?? '').split(/([A-Za-z]+(?:['’\-][A-Za-z]+)*)/).map((piece,i)=>{
       if (i%2===0) return esc(piece);
-      return `<${tag}${insideOption?'':' type="button"'} class="degree-gloss-word" data-gloss-word="${esc(piece)}" data-gloss-meaning="${esc(meanings.get(glossKey(piece)))}">${esc(piece)}</${tag}>`;
+      return `<${tag}${insideOption?'':' type="button"'} lang="en" class="degree-gloss-word" data-gloss-word="${esc(piece)}" data-gloss-meaning="${esc(meanings.get(glossKey(piece)))}">${esc(piece)}</${tag}>`;
     }).join('');
   }
   const commonGlosses = {
@@ -574,7 +574,7 @@ window.mountEnglishStudy = (options={}) => {
       ${card(`<h2>学校样卷</h2><p>完整 71 题，含参考答案与解析。计时模拟为 120 分钟，主观题对照答案自评。</p>
         <div class="degree-actions">${action('start-bank',bankSession('sample')?'继续逐题练':'样卷逐题练','', 'data-index="sample"')}
         ${action('start-bank',bankSession('mock')?'继续模拟':'计时模拟','primary','data-index="mock"')}</div>`)}
-      <p class="degree-meta">零基础练习可以切换「带中文／不带中文」。完整题库的题干和选项按原文展示。</p>`;
+      <p class="degree-meta">长按题干、选项或阅读原文里的英文单词可查中文。</p>`;
   }
   function bankSession(key) {
     const slot='bank:'+key;
@@ -763,16 +763,15 @@ window.mountEnglishStudy = (options={}) => {
   }
   function bankFeedback(q,answer,s) {
     if (q.options) {
-      const label = letter(q.answer)+'. '+q.options[q.answer];
       return `<div class="degree-feedback" role="status">
         <strong>${answer===q.answer?'答对了':answer===undefined?'未作答':'这题再看一遍'} · 正确选项</strong>
-        <p lang="en">${esc(label)}</p><p>${esc(q.explain)}</p>
+        <p lang="en">${letter(q.answer)}. ${glossText(q.options[q.answer])}</p><p>${esc(q.explain)}</p>
       </div>`;
     }
     const verdict=s.shown?.[q.id];
     return `<section class="degree-feedback">
       <h3>${esc(q.referenceLabel || (q.kind==='写作'?'参考范文':'参考译文'))}</h3>
-      ${q.reference?`<p class="degree-reference">${esc(q.reference)}</p>`:''}
+      ${q.reference?`<p class="degree-reference">${glossText(q.reference)}</p>`:''}
       <p>${esc(q.explain)}</p>
       <div class="degree-actions">
         ${action('judge-good',verdict==='good'?'已标记理解':'我理解了',verdict==='good'?'primary':'')}
@@ -811,8 +810,10 @@ window.mountEnglishStudy = (options={}) => {
   }
   function renderPassage(q) {
     if (!q.context) return '';
-    const raw=esc(q.context);
-    const text=q.kind==='语篇完形'?raw.split('['+q.n+']').join(`<mark>[${q.n}]</mark>`):raw;
+    const blank='['+q.n+']';
+    const text=q.kind==='语篇完形'
+      ?q.context.split(blank).map(part=>glossText(part)).join(`<mark>${esc(blank)}</mark>`)
+      :glossText(q.context);
     const open=q.kind==='阅读理解'||q.kind==='语篇完形';
     return `<details class="degree-passage" ${open?'open':''}><summary>查看原文</summary><p lang="en">${text}</p></details>`;
   }
@@ -832,19 +833,17 @@ window.mountEnglishStudy = (options={}) => {
     const showChinese=q.beginner && state.quizLanguage!=='en';
     const options=q.options?`<div class="degree-options ${q.options.length>4?'bank':''}">${q.options.map((en,i)=>{
       const cls=revealed ? (i===q.answer?'choice-correct':i===answer?'choice-wrong':'') : i===answer?'choice-selected':'';
-      const label = `${letter(i)}. ${en}`;
-      const english=q.beginner?`${letter(i)}. ${glossText(en,[],true)}`:esc(label);
+      const english=`${letter(i)}. ${glossText(en,[],true)}`;
       const content=showChinese?`<span class="degree-bilingual"><span lang="en">${english}</span>
         <span class="degree-translation" lang="zh-CN">${esc(q.optionsZh[i])}</span></span>`:`<span lang="en">${english}</span>`;
-      const locked=revealed?(q.beginner?'aria-disabled="true"':'disabled'):'';
+      const locked=revealed?'aria-disabled="true"':'';
       return action('answer',content,cls,`data-index="${i}" aria-pressed="${i===answer}" ${locked}`);
     }).join('')}</div>`:`<label for="degree-response"><strong>${q.kind==='写作'?'英文草稿':'我的译文'}</strong></label>
       <textarea id="degree-response" maxlength="20000" ${s.done?'readonly':''}>${esc(answer)}</textarea>
       ${q.kind==='写作'?'<p class="degree-meta" id="degree-wordcount"></p>':''}
       ${!timed&&!revealed?action('reveal',q.kind==='写作'?'查看参考范文':'查看参考译文'):''}`;
     const title=q.beginner?(showChinese?q.prompt:englishPrompt(q)):q.stem;
-    const lines=q.beginner?`<div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p',true):`<p class="degree-bilingual"><span lang="en">${glossText(en)}</span></p>`).join('')}</div>
-      <p class="degree-meta">长按题干或选项里的生词可看中文。</p>`:renderPassage(q);
+    const lines=q.beginner?`<div class="degree-question-lines">${q.lines.map(([en,zh])=>showChinese?bilingual(en,zh,'p',true):`<p class="degree-bilingual"><span lang="en">${glossText(en)}</span></p>`).join('')}</div>`:renderPassage(q);
     const last=s.cursor===s.ids.length-1;
     const ready=!isBeginner || s.ids.every(id=>Number.isInteger(s.responses[id]));
     const finishLabel=timed?'交卷':last?'看本轮结果':'结束本轮';
@@ -853,7 +852,8 @@ window.mountEnglishStudy = (options={}) => {
         ${timed?'<p class="degree-meta" id="degree-clock"></p>':''}
         <progress max="${s.ids.length}" value="${s.cursor+1}" aria-label="练习进度"></progress>
         ${q.beginner?languagePicker():''}
-        <h2 id="degree-question" tabindex="-1" lang="${showChinese||/[㐀-鿿]/.test(title)?'zh-CN':'en'}">${esc(title)}</h2>
+        <h2 id="degree-question" tabindex="-1" lang="${showChinese||/[㐀-鿿]/.test(title)?'zh-CN':'en'}">${q.beginner?esc(title):glossText(title)}</h2>
+        <p class="degree-meta">长按英文单词可看中文。</p>
         ${lines}${options}${revealed?(q.beginner?beginnerFeedback(q,answer,showChinese):bankFeedback(q,answer,s)):''}
         <div class="degree-actions">
           ${action('prev','上一题','',s.cursor===0?'disabled':'')}
