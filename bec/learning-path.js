@@ -2,7 +2,44 @@
 "use strict";
 const G=global.BECGloss;
 const STORE="bec-learning-path-v1",BATCH=5,GOAL=2,A=global.BECAdvanced;if(!A)return;
-const priority=("hello hi i you we my your name am is are have do work office company business job help time day week meeting email send receive reply customer client contact call phone message visit appointment confirm schedule arrange cancel order product service price quotation quote discount quantity total amount contract agreement sign signature payment pay invoice tax account receipt bank delivery acceptance project software hardware renewal renew deadline support training report team manager colleague sales cost budget profit revenue expense purchase supplier purchase order purchase agreement negotiate negotiate price offer proposal request approve approval reject check review change update complete finish follow up due date overdue balance deposit installment annual monthly annual report customer service sales representative sales director marketing market research target performance strategy finance financial statement cash flow turnover revenue assets liability budget forecast accountancy accountant credit debit audit interest investment economy competition distributor distribution negotiation tender invoice payment term installment leverage operation operations efficiency productivity profitability").split(" ");
+const priority=("meeting email send receive reply customer client contact call phone message visit appointment confirm schedule arrange cancel order product service price quotation quote discount quantity total amount contract agreement sign signature payment pay invoice tax account receipt bank delivery acceptance project software hardware renewal renew deadline support training report team manager colleague sales cost budget profit revenue expense purchase supplier purchase order purchase agreement negotiate negotiate price offer proposal request approve approval reject check review change update complete finish follow up due date overdue balance deposit installment annual monthly annual report customer service sales representative sales director marketing market research target performance strategy finance financial statement cash flow turnover revenue assets liability budget forecast accountancy accountant credit debit audit interest investment economy competition distributor distribution negotiation tender invoice payment term installment leverage operation operations efficiency productivity profitability").split(" ");
+
+const contextStages=[{"track":"preliminary","title":"1 办公与商务沟通","rows":[{"focus":"appointment","en":"make an appointment","zh":"预约"},{"focus":"meeting","en":"attend a meeting","zh":"参加会议"},{"focus":"agenda","en":"prepare the agenda","zh":"准备会议议程"},{"focus":"schedule","en":"confirm the schedule","zh":"确认日程"},{"focus":"colleague","en":"contact a colleague","zh":"联系同事"},{"focus":"department","en":"contact the sales department","zh":"联系销售部门"},{"focus":"email","en":"reply to an email","zh":"回复电子邮件"},{"focus":"attachment","en":"open the attachment","zh":"打开附件"},{"focus":"message","en":"leave a message","zh":"留言"},{"focus":"deadline","en":"meet the deadline","zh":"按时完成"}]},{"track":"preliminary","title":"2 询价、报价与订单","rows":[{"focus":"quotation","en":"request a quotation","zh":"索取报价单"},{"focus":"price","en":"confirm the price","zh":"确认价格"},{"focus":"discount","en":"offer a discount","zh":"提供折扣"},{"focus":"quantity","en":"check the quantity","zh":"核对数量"},{"focus":"order","en":"place an order","zh":"下订单"},{"focus":"product","en":"launch a product","zh":"推出产品"},{"focus":"supplier","en":"contact the supplier","zh":"联系供应商"},{"focus":"purchase","en":"make a purchase","zh":"进行采购"},{"focus":"customer","en":"contact the customer","zh":"联系客户"},{"focus":"stock","en":"check the stock","zh":"检查库存"}]},{"track":"preliminary","title":"3 合同与商务条款","rows":[{"focus":"contract","en":"sign a contract","zh":"签订合同"},{"focus":"agreement","en":"reach an agreement","zh":"达成协议"},{"focus":"terms","en":"agree on the terms","zh":"商定条款"},{"focus":"signature","en":"check the signature","zh":"核对签名"},{"focus":"approval","en":"obtain approval","zh":"获得批准"},{"focus":"proposal","en":"submit a proposal","zh":"提交提案"},{"focus":"negotiate","en":"negotiate a price","zh":"协商价格"},{"focus":"cancel","en":"cancel the order","zh":"取消订单"},{"focus":"renew","en":"renew the contract","zh":"续签合同"},{"focus":"expire","en":"the contract will expire","zh":"合同将到期"}]},{"track":"preliminary","title":"4 开票、付款与财务","rows":[{"focus":"invoice","en":"issue an invoice","zh":"开具发票"},{"focus":"payment","en":"receive the payment","zh":"收到款项"},{"focus":"deposit","en":"pay a deposit","zh":"支付定金"},{"focus":"balance","en":"pay the balance","zh":"支付余款"},{"focus":"receipt","en":"keep the receipt","zh":"保留收据"},{"focus":"tax","en":"include tax","zh":"包含税费"},{"focus":"account","en":"open a bank account","zh":"开立银行账户"},{"focus":"expense","en":"claim an expense","zh":"报销费用"},{"focus":"budget","en":"prepare a budget","zh":"编制预算"},{"focus":"overdue","en":"an overdue payment","zh":"逾期款项"}]},{"track":"preliminary","title":"5 交付、物流与服务","rows":[{"focus":"delivery","en":"arrange delivery","zh":"安排交付"},{"focus":"shipment","en":"track the shipment","zh":"跟踪货运"},{"focus":"goods","en":"inspect the goods","zh":"检查货物"},{"focus":"warehouse","en":"rent a warehouse","zh":"租用仓库"},{"focus":"package","en":"check the package","zh":"检查包裹"},{"focus":"transport","en":"arrange transport","zh":"安排运输"},{"focus":"delay","en":"report a delay","zh":"报告延误"},{"focus":"quality","en":"check the quality","zh":"检查质量"},{"focus":"service","en":"provide a service","zh":"提供服务"},{"focus":"complaint","en":"handle a complaint","zh":"处理投诉"}]},{"track":"preliminary","title":"6 销售、市场与客户","rows":[{"focus":"sales","en":"increase sales","zh":"提高销售额"},{"focus":"marketing","en":"develop a marketing plan","zh":"制定营销计划"},{"focus":"advertising","en":"increase advertising expenditure","zh":"增加广告支出"},{"focus":"market","en":"enter a new market","zh":"进入新市场"},{"focus":"research","en":"conduct market research","zh":"开展市场调研"},{"focus":"competitor","en":"identify a competitor","zh":"识别竞争对手"},{"focus":"target","en":"meet the sales target","zh":"达成销售目标"},{"focus":"demand","en":"meet customer demand","zh":"满足客户需求"},{"focus":"promotion","en":"launch a promotion","zh":"开展促销"},{"focus":"client","en":"retain a client","zh":"留住客户"}]},{"track":"preliminary","title":"7 企业运营与人事","rows":[{"focus":"manager","en":"report to the manager","zh":"向经理汇报"},{"focus":"employee","en":"hire an employee","zh":"雇用员工"},{"focus":"training","en":"provide staff training","zh":"提供员工培训"},{"focus":"interview","en":"arrange an interview","zh":"安排面试"},{"focus":"applicant","en":"contact the applicant","zh":"联系求职者"},{"focus":"salary","en":"negotiate a salary","zh":"协商薪资"},{"focus":"staff","en":"recruit new staff","zh":"招聘新员工"},{"focus":"project","en":"manage a project","zh":"管理项目"},{"focus":"report","en":"submit a report","zh":"提交报告"},{"focus":"performance","en":"review performance","zh":"评估绩效"}]},{"track":"preliminary","title":"8 成本、经营与增长","rows":[{"focus":"costs","en":"reduce costs","zh":"降低成本"},{"focus":"profit","en":"make a profit","zh":"实现盈利"},{"focus":"revenue","en":"increase revenue","zh":"增加收入"},{"focus":"loss","en":"make a loss","zh":"出现亏损"},{"focus":"investment","en":"attract investment","zh":"吸引投资"},{"focus":"interest","en":"pay interest","zh":"支付利息"},{"focus":"bank","en":"contact the bank","zh":"联系银行"},{"focus":"cash","en":"pay in cash","zh":"现金付款"},{"focus":"forecast","en":"prepare a sales forecast","zh":"编制销售预测"},{"focus":"annual","en":"publish an annual report","zh":"发布年度报告"}]},{"track":"vantage","title":"1 合同谈判与风险","rows":[{"focus":"negotiation","en":"enter into negotiation","zh":"开始谈判"},{"focus":"clause","en":"amend a contract clause","zh":"修改合同条款"},{"focus":"obligation","en":"fulfil an obligation","zh":"履行义务"},{"focus":"liability","en":"limit our liability","zh":"限制我方责任"},{"focus":"breach","en":"a breach of contract","zh":"违约"},{"focus":"compensation","en":"claim compensation","zh":"要求赔偿"},{"focus":"settlement","en":"reach a settlement","zh":"达成和解"},{"focus":"compliance","en":"ensure compliance","zh":"确保合规"},{"focus":"binding","en":"a legally binding agreement","zh":"具有法律约束力的协议"},{"focus":"termination","en":"early termination of the contract","zh":"提前终止合同"}]},{"track":"vantage","title":"2 财务与商业分析","rows":[{"focus":"turnover","en":"increase annual turnover","zh":"提高年度营业额"},{"focus":"margin","en":"improve the profit margin","zh":"提高利润率"},{"focus":"assets","en":"manage company assets","zh":"管理公司资产"},{"focus":"depreciation","en":"calculate depreciation","zh":"计算折旧"},{"focus":"expenditure","en":"control expenditure","zh":"控制支出"},{"focus":"credit","en":"extend credit","zh":"提供信用额度"},{"focus":"debt","en":"reduce corporate debt","zh":"减少企业债务"},{"focus":"liquidity","en":"improve liquidity","zh":"改善流动性"},{"focus":"audit","en":"conduct an audit","zh":"开展审计"},{"focus":"forecast","en":"revise the financial forecast","zh":"修订财务预测"}]},{"track":"vantage","title":"3 国际贸易与供应链","rows":[{"focus":"distributor","en":"appoint a distributor","zh":"指定经销商"},{"focus":"consignment","en":"track the consignment","zh":"跟踪托运货物"},{"focus":"customs","en":"clear customs","zh":"办理清关"},{"focus":"tariff","en":"impose a tariff","zh":"征收关税"},{"focus":"freight","en":"pay the freight charges","zh":"支付运费"},{"focus":"insurance","en":"arrange cargo insurance","zh":"办理货运保险"},{"focus":"inspection","en":"conduct an inspection","zh":"开展检验"},{"focus":"inventory","en":"manage inventory","zh":"管理库存"},{"focus":"procurement","en":"streamline procurement","zh":"简化采购流程"},{"focus":"capacity","en":"increase production capacity","zh":"提高生产能力"}]},{"track":"vantage","title":"4 市场战略","rows":[{"focus":"segmentation","en":"market segmentation","zh":"市场细分"},{"focus":"positioning","en":"brand positioning","zh":"品牌定位"},{"focus":"penetration","en":"increase market penetration","zh":"提高市场渗透率"},{"focus":"strategy","en":"implement a strategy","zh":"实施战略"},{"focus":"retention","en":"improve customer retention","zh":"提高客户留存率"},{"focus":"benchmark","en":"establish a benchmark","zh":"建立基准"},{"focus":"competitive","en":"maintain a competitive advantage","zh":"保持竞争优势"},{"focus":"distribution","en":"expand distribution channels","zh":"扩大分销渠道"},{"focus":"campaign","en":"launch a marketing campaign","zh":"启动营销活动"},{"focus":"sustainable","en":"achieve sustainable growth","zh":"实现可持续增长"}]},{"track":"vantage","title":"5 管理与组织","rows":[{"focus":"productivity","en":"improve productivity","zh":"提高生产率"},{"focus":"efficiency","en":"improve operational efficiency","zh":"提高运营效率"},{"focus":"delegation","en":"effective delegation of tasks","zh":"有效分配任务"},{"focus":"assessment","en":"conduct a risk assessment","zh":"开展风险评估"},{"focus":"resources","en":"allocate resources","zh":"分配资源"},{"focus":"recruitment","en":"develop a recruitment strategy","zh":"制定招聘策略"},{"focus":"appraisal","en":"conduct a performance appraisal","zh":"开展绩效考核"},{"focus":"restructure","en":"restructure the business","zh":"重组企业"},{"focus":"implement","en":"implement a new policy","zh":"实施新政策"},{"focus":"objectives","en":"set business objectives","zh":"设定商业目标"}]}];
+function contextData(track,t){
+ const stages=contextStages.filter(s=>s.track===track);
+ const mastered=t.contextMastered||{};
+ const stage=stages.find(s=>s.rows.some(r=>!mastered[r.focus]))||stages[stages.length-1];
+ return {stages,stage,mastered,complete:stages.every(s=>s.rows.every(r=>mastered[r.focus]))};
+}
+function contextLesson(pool,t,track,review=false,batchSize=BATCH){
+ const {stages,stage,mastered,complete}=contextData(track,t);
+ const known=stages.flatMap(s=>s.rows);
+ const due=new Set(A.dueIds(t));
+ let fresh=review?[]:stage.rows.filter(r=>!mastered[r.focus]).slice(0,batchSize);
+ const existing=new Set(known.map(x=>x.focus));
+ // Extend with actual source collocations and examples only when the curated stages are finished.
+ if(complete&&!review){
+  const phrases=allPhrases(track).filter(p=>p.zh&&G.tokens(p.en).length>=2&&G.tokens(p.en).length<=9&&!p.number);
+  const index=new Map();
+  for(const p of phrases)for(const tok of G.tokens(p.en)){const k=key(tok);if(!index.has(k))index.set(k,p)}
+  const basic=new Set("hello hi i you he she it we they me him her us them my your am is are be was were have has had do did does a an the can will shall may would should could to of for on in at with and or but this that these those what when where who how why very not no yes good bad nice day night morning afternoon evening love like go come get take make put see say tell know want need think".split(" "));
+  for(const w of pool){if(fresh.length>=batchSize)break;if(w.id.length<4||basic.has(w.id)||existing.has(w.id)||mastered[w.id]||!/^\w+$/.test(w.id))continue;
+   const p=index.get(w.id);
+   if(p){fresh.push({focus:w.id,en:p.en,zh:p.zh});continue}
+   const e=w.example;if(Array.isArray(e)&&e[1]&&G.tokens(e[0]).length<=12&&G.tokens(e[0]).some(tok=>key(tok)===w.id))fresh.push({focus:w.id,en:e[0],zh:e[1]});
+  }
+ }
+ const repeat=(review?known.filter(r=>mastered[r.focus]&&due.has(r.focus)):known.filter(r=>mastered[r.focus]&&due.has(r.focus)&&!fresh.some(f=>f.focus===r.focus))).slice(0,review?batchSize:2);
+ if(review)for(const r of Object.values(t.contextItems||{})){if(repeat.length>=batchSize)break;if(due.has(r.focus)&&!repeat.some(x=>x.focus===r.focus))repeat.push(r)}
+ const batch=[...fresh,...repeat];if(!batch.length)return null;
+ const words=batch.map(r=>{const base=pool.find(w=>w.id===r.focus),g=G.lookup(r.focus);return {...(base||{}),id:r.focus,en:r.focus,zh:base?.zh||g.zh||r.zh,ph:g.ipa||base?.ph||"",example:[r.en,r.zh]}});
+ const queue=[];
+ for(const r of fresh)queue.push({type:"contextFill",id:r.focus,context:r});
+ for(const r of batch)queue.push({type:"contextListen",id:r.focus,context:r});
+ for(const r of batch)queue.push({type:"contextRecall",id:r.focus,context:r});
+ return {contextVersion:1,contextStage:complete?"商务词汇拓展":stage.title,contextNew:fresh,words,newIds:fresh.map(r=>r.focus),queue,index:0,correct:0,attempts:0,retries:0,feedback:null,review,track,started:Date.now(),missed:{},advanced:true,mixed:true,phraseVersion:1};
+}
+
 const examples={
 hello:["Hello, I am Alex.","你好，我叫Alex。"],work:["I work in Shanghai.","我在上海工作。"],office:["The office is open today.","办公室今天开放。"],meeting:["The meeting starts at nine.","会议九点开始。"],email:["Please check your email.","请查看你的电子邮件。"],customer:["The customer needs help.","客户需要帮助。"],price:["Please confirm the price.","请确认价格。"],quotation:["Please send me the quotation.","请把报价单发给我。"],contract:["We need to sign the contract.","我们需要签署合同。"],invoice:["Please send me the invoice.","请把发票发给我。"],payment:["We received the payment today.","我们今天收到了款项。"],service:["The service starts next week.","服务下周开始。"],order:["Please confirm the order.","请确认订单。"],report:["I have finished the report.","我已经完成了报告。"],discount:["Can we get a discount?","我们可以获得折扣吗？"],renewal:["The renewal is due next month.","续约下个月到期。"],budget:["We need to check the budget.","我们需要核对预算。"],supplier:["Please contact the supplier.","请联系供应商。"],delivery:["The delivery is on Monday.","周一交付。"],profit:["The company made a profit.","公司实现了盈利。"]
 };
@@ -132,7 +169,7 @@ function cardMatch(value,right,dir,isWord=false){
 }
 
 const isDualCard=q=>["learn","phraseLearn","meaning","phraseMeaning","spell"].includes(q?.type);
-const strictText=q=>isDualCard(q)||["phraseDictation","translate"].includes(q?.type);
+const strictText=q=>isDualCard(q)||["phraseDictation","translate","contextFill","contextListen","contextRecall"].includes(q?.type);
 function speechPassed(target,f){if(!f?.ok||!f.recognized)return false;const r=A.score(target,f.recognized);return r.words.length>0&&r.missed.length===0&&r.extras.length===0}
 function typedPassed(s,q,w){const dir=cardDirection(s,q,w),right=dir==="zh"?w.zh:w.en;return !!s.feedback?.ok&&cardMatch(s.feedback.value,right,dir,!q.phrase)}
 function dualPassed(s,q,w){return typedPassed(s,q,w)||speechPassed(w.en,q.cardSpeech)}
@@ -158,7 +195,7 @@ function finish(state,quick=false){
  const newIds=s.newIds||(!s.review?s.words.map(w=>w.id):[]);
  const item={day:day(),xp:earned,words:s.words.map(w=>w.id),newCount:newIds.length,phraseCount:s.phraseNew?.length||0,review:s.review||quick,attempts:s.attempts,retries:s.retries,track:s.track,kind:s.kind||"lesson",deferredSpeech:Object.keys(s.deferredSpeech||{}).length};
  if(!quick||s.kind==="review"){for(const w of s.words){const missed=!!s.missed?.[w.id];A.update(t,w.id,missed);if(!missed)delete t.wrong[w.id]}for(const id of newIds)t.learned[id]=true}
- t.lessons.push(item);if(quick)state.quick=null;else state.active=null;return item;
+ if(s.contextVersion){t.contextMastered??={};t.contextItems??={};for(const r of s.contextNew||[]){t.contextMastered[r.focus]=true;t.contextItems[r.focus]=r}} t.lessons.push(item);if(quick)state.quick=null;else state.active=null;return item;
 }
 function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,lookupPron,readingAsset,storage=localStorage}){
  let state=load(storage),pools={},loading={},pool=[],ticket=0,sequence=[],quickMode=false,micCleanup=null;state.settings??={words:5,phrases:5};const session=()=>quickMode?state.quick:state.active;
@@ -169,17 +206,17 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  const title=dialog.querySelector("#lpTitle"),progress=dialog.querySelector("#lpProgress"),body=dialog.querySelector("#lpBody"),foot=dialog.querySelector("#lpFoot"),status=dialog.querySelector("#lpStatus");
  const levelName=()=>state.selected==="preliminary"?"初级":"中级";
  function renderHome(){
- host.replaceChildren();let track=state.tracks[state.selected],done=track.lessons.filter(l=>!l.review).length,due=A.dueIds(track).length,phraseDue=A.dueIds(phraseState(track)).length,theme=themeFor(state.selected,done),active=state.active?.track===state.selected;
+ host.replaceChildren();let track=state.tracks[state.selected],done=track.lessons.filter(l=>!l.review).length,due=A.dueIds(track).length,phraseDue=A.dueIds(phraseState(track)).length,ctx=contextData(state.selected,track),theme=ctx.complete?"商务词汇拓展":ctx.stage.title,active=state.active?.track===state.selected;
  const top=add(host,"div",undefined,"lp-dashboard-top");
  const badge=add(top,"div",undefined,"lp-brand-mark");add(badge,"span","B");add(badge,"b","商务英语");
  const mini=add(top,"div",undefined,"lp-mini-stats");add(mini,"span","🔥 "+streak(state)+" 天");add(mini,"span","✦ "+xp(state)+" XP");
  const switcher=add(host,"div",undefined,"lp-switch");for(let [k,label] of [["preliminary","BEC 初级"],["vantage","BEC 中级"]]){let b=btn(switcher,label,()=>{state.selected=k;save();renderHome()},"lp-toggle");b.setAttribute("aria-pressed",String(k===state.selected))}
- const hero=add(host,"div",undefined,"lp-hero");const heroTop=add(hero,"div",undefined,"lp-hero-top");add(heroTop,"small","第 "+(done+1)+" 关");add(heroTop,"span",daily(state)+"/"+GOAL+" 今日目标");add(hero,"h2",theme);add(hero,"p",state.settings.words+" 个新词 · "+state.settings.phrases+" 个短语 · 听说互动");
+ const hero=add(host,"div",undefined,"lp-hero");const heroTop=add(hero,"div",undefined,"lp-hero-top");add(heroTop,"small","第 "+(done+1)+" 关");add(heroTop,"span",daily(state)+"/"+GOAL+" 今日目标");add(hero,"h2",theme);add(hero,"p",state.settings.words+" 个重点词 · 短语填空 · 听音输入");
  const meter=add(hero,"div",undefined,"lp-hero-meter");let bar=add(meter,"i");bar.style.width=(Math.min(1,daily(state)/GOAL)*100)+"%";
  btn(hero,active?"继续学习":"开始本关",()=>open(false),"lp-btn lp-hero-button");
- const route=add(host,"div",undefined,"lp-map");const stops=[{icon:"◈",name:"词汇记忆",sub:"看词 · 听音 · 配对"},{icon:"≋",name:"短语搭配",sub:"选词 · 拼短语"},{icon:"●",name:"商务应用",sub:"跟读 · 情景对话"}];
+ const route=add(host,"div",undefined,"lp-map");const stops=[{icon:"◈",name:"重点搭配",sub:"在短语中记词"},{icon:"≋",name:"听音填空",sub:"听发音 · 输入重点词"},{icon:"●",name:"短语复现",sub:"看中文 · 回忆英文"}];
  for(const [i,item] of stops.entries()){const row=add(route,"div",undefined,"lp-map-stop");const n=add(row,"span",item.icon,"lp-map-medal "+(i===0?"lp-map-active":""));const desc=add(row,"div",undefined,"lp-map-label");add(desc,"b",item.name);add(desc,"small",item.sub); if(i===0)btn(row,"进入",()=>open(false),"lp-map-enter");else add(row,"span","›","lp-map-arrow")}
- const nextUnit=add(host,"div",undefined,"lp-next-unit");add(nextUnit,"span","下一关");add(nextUnit,"b",themeFor(state.selected,done+1));add(nextUnit,"small","完成本关解锁");
+ const nextUnit=add(host,"div",undefined,"lp-next-unit");add(nextUnit,"span","下一关");add(nextUnit,"b",ctx.complete?"资料拓展":(ctx.stages[ctx.stages.indexOf(ctx.stage)+1]?.title||"商务词汇拓展"));add(nextUnit,"small","完成本阶段解锁");const stageList=add(host,"details",undefined,"lp-corpus-settings");add(stageList,"summary","BEC 阶段词汇进度");for(const st of ctx.stages){const n=st.rows.filter(r=>ctx.mastered[r.focus]).length;add(stageList,"p",st.title+" · "+n+"/"+st.rows.length+" 词"+(n===st.rows.length?" ✓":""));}
  const counts=add(host,"div",undefined,"lp-corpus-counts");const corpus=fullCorpora[state.selected];if(corpus&&!corpus.words.length){add(counts,"small","当前级别资料未激活，请先打开学习资料。")}else if(corpus){const wc=pools[state.selected]?.length||0,pc=allPhrases(state.selected).length;add(counts,"b",wc.toLocaleString()+" 词汇");add(counts,"b",pc.toLocaleString()+" 短语 / 句型");add(counts,"small",corpus.readings.length+" 份原文 / 原页 · 已学习 "+Object.keys(track.learned).length+" 词、"+Object.keys(phraseState(track).learned).length+" 短语");if(state.selected==="preliminary"){const total=corpus.common900?.length||0;add(counts,"small","常用语900句："+total+" / 900 条已整理 · "+Object.keys(commonState(track).learned).length+" 已学"+(corpus.common900Report?" · 原资料缺 83–300":""));}if(corpus.activated===false)add(counts,"small","个人资料尚未激活，当前仅显示已有词库。");if(corpus.pending.length)add(counts,"small",corpus.pending.length+" 个缺中文词条保留在原资料中");}else{add(counts,"small","正在统计全部资料…");const selected=state.selected;getCorpus(selected).then(()=>{if(state.selected===selected)renderHome()}).catch(()=>{if(state.selected===selected)counts.textContent="资料暂未加载，可点击开始学习重试。"})} const tools=add(host,"div",undefined,"lp-tools");for(const [kind,label,icon,sub] of [["review","复习","↻",due+phraseDue+" 项待练"],["phrases","短语","≋",Object.keys(phraseState(track).learned).length+" 已学"],["speaking","跟读","♪",Object.keys(track.speechPending||{}).length?Object.keys(track.speechPending).length+" 项待补练":Object.keys(track.pronunciation||{}).length?Object.keys(track.pronunciation).length+" 词待练":"发音"],["dialogue","对话","…","商务实战"],["readings","资料","▤","原文 / 原页"],...(state.selected==="preliminary"?[["common900","900句","◉","跟读·听写"]]:[])]){let b=btn(tools,"",()=>openQuick(kind),"lp-tool");add(b,"span",icon,"lp-tool-icon");add(b,"b",label);add(b,"small",sub)}
  if(corpus&&G){
   const check=add(host,"details",undefined,"lp-corpus-settings");add(check,"summary","检查音标和逐词释义");
@@ -205,9 +242,10 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const list=await loadPool(track);if(!dialog.open||state.selected!==track)return;
   if(!list?.length){status.textContent="当前级别的资料未加载。";if(track==="vantage")btn(foot,"激活中级资料",()=>{dialog.close();activateMiddle?.()},"lp-btn lp-primary");return}
   pool=list;status.textContent="";
+  if(state.active&&!state.active.contextVersion){state.archivedActive??={};state.archivedActive[state.active.track]=state.active;state.active=null;save()}
   if(state.active&&state.active.track!==track){status.textContent="另一个级别还有未完成的关卡。";btn(foot,"继续之前的关卡",()=>{state.selected=state.active.track;save();open(false)},"lp-btn lp-primary");return}
   if(state.active&&state.active.review!==review){status.textContent="先完成当前关卡，学习进度已保存。"}
-  if(!state.active){const s=lesson(pool,state.tracks[track],review,state.settings.words);if(!s){status.textContent=review?"今天没有到期复习词。":"本级新词已全部完成，可使用智能复习。";return}s.track=track;state.active=s;} addAdvanced(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addMixed(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addPhrases(state.active,state.tracks[track],track,state.tracks[track].lessons.filter(l=>!l.review).length,"lesson",state.settings.phrases);save();renderQuestion();
+  if(!state.active){const s=contextLesson(pool,state.tracks[track],track,review,state.settings.words);if(!s){status.textContent=review?"今天没有到期复习词。":"本级新词已全部完成，可使用智能复习。";return}s.track=track;state.active=s;} addAdvanced(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addMixed(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addPhrases(state.active,state.tracks[track],track,state.tracks[track].lessons.filter(l=>!l.review).length,"lesson",state.settings.phrases);save();renderQuestion();
  }
  async function openQuick(kind){
   quickMode=true;const track=state.selected;if(!dialog.open)dialog.showModal();title.textContent=kind==="review"?"智能复习":kind==="speaking"?"语音跟读":kind==="phrases"?"短语训练":kind==="readings"?"资料闯关":kind==="common900"?"常用语900句":"商务情景对话";status.textContent="正在准备练习…";body.replaceChildren();foot.replaceChildren();progress.value=0;
@@ -219,7 +257,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(state.quick&&(state.quick.kind!==kind||state.quick.track!==track)){state.quickSessions[state.quick.track+"/"+state.quick.kind]=state.quick;state.quick=null}
   if(!state.quick&&state.quickSessions[practiceKey]){state.quick=state.quickSessions[practiceKey];delete state.quickSessions[practiceKey];save()}
   if(!state.quick){
-   let s=kind==="review"?(lesson(pool,t,true,state.settings.words)||phraseSession()):["phrases","readings","common900"].includes(kind)?phraseSession():{words:(()=>{const list=[...pool.filter(w=>t.learned[w.id]),...pool.filter(w=>!t.learned[w.id])],offset=t.lessons.filter(l=>l.kind==="speaking").length*3%list.length;return [...list.slice(offset),...list.slice(0,offset)].slice(0,3)})(),queue:[],index:0,review:true,newIds:[],correct:0,attempts:0,retries:0,feedback:null,missed:{},started:Date.now()};
+   let s=kind==="review"?(contextLesson(pool,t,track,true,state.settings.words)||lesson(pool,t,true,state.settings.words)||phraseSession()):["phrases","readings","common900"].includes(kind)?phraseSession():{words:(()=>{const list=[...pool.filter(w=>t.learned[w.id]),...pool.filter(w=>!t.learned[w.id])],offset=t.lessons.filter(l=>l.kind==="speaking").length*3%list.length;return [...list.slice(offset),...list.slice(0,offset)].slice(0,3)})(),queue:[],index:0,review:true,newIds:[],correct:0,attempts:0,retries:0,feedback:null,missed:{},started:Date.now()};
    if(!s){status.textContent="今天没有到期复习词，学习新词后会自动安排复习。";btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");return}
    s.track=track;s.kind=kind;addAdvanced(s,track,t.lessons.filter(l=>l.kind==="dialogue").length,kind);if(kind==="review"||kind==="phrases")addPhrases(s,t,track,t.lessons.filter(l=>!l.review).length,kind,state.settings.phrases);if(kind==="readings")addReadings(s,t,track,3);if(kind==="common900")addCommon900(s,t,state.settings.phrases);if(!s.queue.length){status.textContent=kind==="readings"?"当前级别原文阅读已全部完成。":kind==="common900"?"常用语资料暂未载入，请先激活原学习资料并刷新。":"今天没有到期复习内容。";btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");return;}if(kind==="speaking"){const pending=pendingSpeechQuestions(t),weak=Object.values(t.pronunciation||{}).sort((a,b)=>b.count-a.count).slice(0,3).map(x=>({type:"speak",id:s.words[0]?.id||key(x.word),target:x.word,coach:true}));const queue=[...pending,...weak,...s.queue];s.queue=queue.filter((q,i)=>queue.findIndex(x=>key(x.target)===key(q.target))===i)}state.quick=s;save()
   }
@@ -236,24 +274,24 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  };
  function pronInfo(word){
   const gloss=G?.lookup(word);if(gloss?.ipa&&gloss.zh)return gloss;
-  const k=key(word),base=basic[k],entry=lookupPron?.(word)||{},item=pool.find(x=>x.id===k);
+  const k=key(word),base=k==="termination"?["/ˌtɜːmɪˈneɪʃən/","终止"]:basic[k],entry=lookupPron?.(word)||{},item=pool.find(x=>x.id===k);
   return {ipa:base?.[0]||A.coach(k,entry.ipa||item?.ph||"").ipa,zh:base?.[1]||entry.zh||item?.zh||""}
  }
  function partsOf(text){return G?.tokens(text)||String(text).match(/\d+(?:[.,:]\d+)*(?:%|st|nd|rd|th)?|[A-Za-z]+(?:['’][A-Za-z]+)*/gi)||[]}
- function play(text,slow=false,chips=[],control=null){
+ function play(text,slow=false,chips=[],control=null,backup=false){
   stopReading();const id=playId,parts=slow?partsOf(text):[G?.clean(text)||text];if(!parts.length)parts.push(text);
   if(control){const old=control.textContent;control.textContent="■ 停止";control.dataset.playing="1";resetPlayer=()=>{control.textContent=old;delete control.dataset.playing}}
   function step(i){
    if(id!==playId)return;
    status.textContent=slow?"慢读 "+(i+1)+" / "+parts.length:"正在朗读…";
    let done=false;
-   speak((slow||parts.length===1&&!text.includes(" "))&&G?.lookup(parts[i]).spoken||parts[i],slow,{preferVoice:true,onStatus:v=>{
+   speak((slow||parts.length===1&&!text.includes(" "))&&G?.lookup(parts[i]).spoken||parts[i],slow,{preferVoice:false,preferLocal:backup,onStatus:v=>{
     if(id!==playId||done)return;
     if(v==="playing"){highlight?.classList.remove("reading-now");highlight=chips[i];highlight?.classList.add("reading-now");highlight?.scrollIntoView?.({block:"nearest"})}
     if(v==="failed"||v==="ended"){
      done=true;
      if(v==="ended"&&i+1<parts.length){pauseTimer=setTimeout(()=>step(i+1),530);return}
-     stopReading();if(v==="failed")status.textContent="未能播放，请检查媒体音量或点单词重试。";
+     stopReading();if(v==="failed")status.textContent="未能播放，请点备用朗读，或检查媒体音量。";
     }
    }})
   }
@@ -263,6 +301,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const controls=add(parent,"div",undefined,"lp-play"),words=partsOf(text),chips=[];
   const normal=btn(controls,"🔊 正常朗读",()=>normal.dataset.playing?stopReading():play(text,false,[],normal));
   const slow=btn(controls,words.length>1?"逐词慢读":"慢速朗读",()=>{if(slow.dataset.playing){stopReading();return}if(strip)strip.hidden=false;play(text,true,chips,slow)});
+  btn(controls,"备用朗读",()=>play(text,false,[],null,true));
   const strip=add(parent,"div",undefined,"word-strip");strip.hidden=hide||!words.length;
   for(const [index,word] of words.entries()){const contextual=G?.explain?.(words,index),info=contextual?.ipa&&contextual?.zh?contextual:pronInfo(word),b=btn(strip,"",()=>play(word,true,[b]),"word-tile");chips.push(b);add(b,"strong",word);if(info.ipa)add(b,"span",info.ipa);if(info.zh)add(b,"small",info.zh);b.setAttribute("aria-label","听 "+word+" "+info.ipa)}
   return strip
@@ -425,12 +464,57 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(showTyped||showVoice)error.scrollIntoView?.({block:"nearest"});
   add(foot,"small","跟读或打字，任选一种答对即可。","lp-muted lp-gate-note");
  }
+
+ function holdMeaning(b,panel,value,tap=null){
+  let timer=null,held=false;const clear=()=>{clearTimeout(timer);timer=null};
+  const show=()=>{panel.textContent=value;panel.hidden=false;held=true};
+  b.onpointerdown=()=>{held=false;clear();timer=setTimeout(show,450)};
+  b.onpointerup=clear;b.onpointercancel=clear;b.onpointerleave=clear;
+  b.oncontextmenu=e=>{e.preventDefault();clear();show()};
+  b.onclick=()=>{clear();if(held){held=false;return}if(tap){tap();return}if(!panel.hidden&&panel.textContent===value)panel.hidden=true;else{panel.textContent=value;panel.hidden=false}};
+  b.setAttribute("aria-label",(tap?"点击发音，长按查词义 ":"显示中文释义 ")+b.textContent);
+ }
+ function contextQuestion(s,q,w){
+  const r=q.context,t=state.tracks[s.track],f=s.feedback,recall=q.type==="contextRecall",listening=q.type==="contextListen",target=recall?r.en:r.focus;
+  add(body,"h2",recall?"根据中文，写出商务短语":listening?"听短语，填写重点词":"补全商务搭配");
+  add(body,"small",s.contextStage||"BEC 商务词汇","lp-overline");
+  const card=add(body,"div",undefined,"lp-context-card");
+  const strip=add(card,"div",undefined,"lp-context-phrase"),meaning=add(card,"div",undefined,"lp-context-meaning");meaning.hidden=true;
+  if(recall&&!f){add(strip,"strong",r.zh)}
+  else{
+   for(const tok of G.tokens(r.en)){
+    const missing=key(tok)===key(r.focus)&&!f;
+    if(missing){add(strip,"strong","_____","lp-context-blank");continue}
+    const p=pronInfo(tok),b=btn(strip,tok,()=>{},"lp-context-token");holdMeaning(b,meaning,tok+" "+p.ipa+" · "+p.zh,()=>play(tok,false));
+   }
+   const translate=btn(card,"长按或点击查看整句中文",()=>{},"lp-context-hint");holdMeaning(translate,meaning,r.zh);let phraseHold;strip.onpointerdown=e=>{if(e.target!==strip&&e.target.tagName==="BUTTON")return;phraseHold=setTimeout(()=>{meaning.textContent=r.zh;meaning.hidden=false},450)};strip.onpointerup=strip.onpointercancel=strip.onpointerleave=()=>clearTimeout(phraseHold);
+  }
+  if(!recall||f){
+   const controls=add(card,"div",undefined,"lp-play");
+   const normal=btn(controls,"🔊 正常朗读",()=>play(r.en,false,[],normal));
+   const slow=btn(controls,"逐词慢读",()=>play(r.en,true,[],slow));
+   btn(controls,"备用朗读",()=>play(r.en,false,[],null,true));
+  }
+  if(f){
+   const panel=add(body,"div",undefined,f.ok?"lp-feedback lp-right":"lp-feedback lp-wrong");add(panel,"strong",f.ok?"✓ 正确":"再试一次");
+   if(!f.ok)add(panel,"p","你的答案："+f.value);
+   add(panel,"p",r.en+" · "+r.zh);const p=pronInfo(r.focus);add(panel,"p",r.focus+" "+p.ipa+" · "+p.zh);if(!f.ok)add(panel,"small","注意该词在这组搭配中的用法。");
+   if(!f.ok)for(const msg of typedDiff(target,f.value,"en").slice(0,4))add(panel,"small",msg);
+   if(f.ok)btn(foot,"继续下一题",next,"lp-btn lp-primary");
+   else btn(foot,"重新练习",()=>{s.feedback=null;save();renderQuestion()},"lp-btn lp-primary");return;
+  }
+  if(!recall)add(body,"p","点击单词听发音，长按查词义；听整句后填写空缺。","lp-muted");
+  const input=add(body,"input",undefined,"lp-input");input.placeholder=recall?"输入完整英文短语":"输入空缺的英文单词";input.lang="en";input.autocomplete="off";input.autocapitalize="none";input.spellcheck=false;input.setAttribute("aria-label",input.placeholder);
+  const submit=btn(foot,"检查答案",()=>{const value=input.value.trim();if(!value)return;const ok=same(value,target);s.attempts++;if(ok)s.correct++;else noteMistake(s,t,q,w);s.feedback={ok,right:target,value};save();renderQuestion()},"lp-btn lp-primary");submit.disabled=true;input.oninput=()=>submit.disabled=!input.value.trim();input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!submit.disabled)submit.click()};
+ }
+
  function renderQuestion(){
   micCleanup?.();micCleanup=null;stopReading();sequence=[];body.replaceChildren();foot.replaceChildren();body.scrollTop=0;status.textContent="";
   const s=session();if(!s)return;const q=s.queue[s.index];progress.max=s.queue.length;progress.value=s.index;title.textContent=quickMode?(s.kind==="review"?"智能复习":s.kind==="speaking"?"语音跟读":s.kind==="phrases"?"短语训练":s.kind==="readings"?"资料闯关":s.kind==="common900"?"常用语900句":"商务情景对话"):levelName()+" · 第 "+(state.tracks[s.track].lessons.filter(l=>!l.review).length+1)+" 关";
   if(!q){const completedQuick=quickMode;const result=finish(state,completedQuick);save();renderHome();progress.value=progress.max;title.textContent="练习完成";add(body,"div","✓","lp-celebrate");add(body,"h2","完成得很好！");add(body,"p","获得 "+result.xp+" XP"+(result.newCount?" · "+result.newCount+" 个新词":"")+(result.phraseCount?" · "+result.phraseCount+" 个短语":""));add(body,"p","共作答 "+result.attempts+" 次"+(result.retries?"，错题已重练。":"。"));if(result.deferredSpeech)add(body,"p",result.deferredSpeech+" 项跟读待补练，未算作发音通过。可返回路线打开语音跟读。","lp-feedback lp-neutral");if(["speaking","dialogue","phrases","readings","common900"].includes(result.kind))btn(foot,"继续练习",()=>openQuick(result.kind),"lp-btn lp-primary");else if(!completedQuick)btn(foot,"继续下一关",()=>open(false),"lp-btn lp-primary");else btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");btn(foot,"返回路线",()=>dialog.close());if(!completedQuick||result.kind==="review")for(const id of result.words){const w=s.words.find(x=>x.id===id);if(w)record?.(w)}return}
   const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(G){if(w.en)w.en=G.clean(w.en);if(q.type==="speak")q.target=G.clean(q.target)}if(!w.id&&q.type!=="dialogue"&&q.type!=="reading"&&!q.coach){status.textContent="该词条不存在";return}
   add(body,"p",(s.index+1)+" / "+s.queue.length+(q.retry?" · 错题再练":""),"lp-overline");
+  if(q.context){contextQuestion(s,q,w);return}
   if(["learn","phraseLearn","meaning","phraseMeaning","spell"].includes(q.type)){activeLearn(s,q,w);return}
   const t=state.tracks[s.track],seed=s.started+":"+s.index,feedback=s.feedback;
   const check=value=>{if(!String(value).trim()){status.textContent="请选择或输入答案。";return}answer(s,t,q,w,value);save();renderQuestion()};
@@ -486,5 +570,5 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  renderHome();
  return {show:open,practice:openQuick,select:(track)=>{state.selected=track;save();renderHome();open(false)}};
 }
-global.BECLearningPath={mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor,setCorpus,addReadings,addCommon900,commonState,cardDirection,cardMatch,isDualCard,strictCardAnswer,typedPassed,speechPassed,dualPassed,dualCanAdvance,speechDeferred,deferSpeech,resolveSpeech,pendingSpeechQuestions,typedDiff};
+global.BECLearningPath={contextLesson,contextData,mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor,setCorpus,addReadings,addCommon900,commonState,cardDirection,cardMatch,isDualCard,strictCardAnswer,typedPassed,speechPassed,dualPassed,dualCanAdvance,speechDeferred,deferSpeech,resolveSpeech,pendingSpeechQuestions,typedDiff};
 })(typeof window!=="undefined"?window:globalThis);

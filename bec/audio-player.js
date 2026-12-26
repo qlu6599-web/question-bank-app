@@ -51,7 +51,7 @@
   function getSources(value){return clipsFor(keyFor(value)).map(clip=>clip.src)}
   function offlineSpeech(text){
    const engine=browser.meSpeak;
-   if(!engine?.isConfigLoaded()||!engine.isVoiceLoaded('en/en'))return null;
+   if(!engine?.isConfigLoaded?.()||!engine.isVoiceLoaded?.('en/en')){browser.becSpeechPrepare?.();return null;}
    try{
     const wave=engine.speak(text,{voice:'en/en',speed:155,pitch:50,amplitude:100,rawdata:'data-url'});
     if(typeof wave!=='string'||!wave.startsWith('data:audio/x-wav;base64,'))return null;
@@ -96,6 +96,8 @@
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
    const clips=callerMedia||browser.Audio?clipsFor(key):[];
    let triedOffline=false,triedNative=false;
+   const ios=/iPad|iPhone|iPod/i.test(browser.navigator?.userAgent||"")||(/Mac/i.test(browser.navigator?.platform||"")&&browser.navigator?.maxTouchPoints>1);
+   const localFirst=!!options.preferLocal||ios;
    function preferVoice(index){
     triedNative=true;
     nativeSpeech(text,rate,token,report,()=>{report("retry",{source:"device"});tryClip(index)});
@@ -110,13 +112,14 @@
      clip=null;
     }
     if(!clip){
-     if(!triedNative){preferVoice(index);return}
-     // Generate WAV synchronously on the user's original click, independent of iOS voices.
+     if(!triedNative&&!localFirst){preferVoice(index);return}
+     // On iOS, start media playback directly during the original trusted tap.
      if(!triedOffline){
       triedOffline=true;
       const generated=offlineSpeech(text);
       if(generated){clip={slot:"offline",src:generated};cooldown="offline|"+key}
      }
+     if(!clip&&!triedNative){preferVoice(index);return}
      if(!clip){tip(token,report);return}
     }
     const {slot,src}=clip;
@@ -137,7 +140,8 @@
     try{
      if(callerMedia)player=callerMedia;
      else{
-      if(!ownedMedia){ownedMedia=new browser.Audio();ownedMedia.preload="none"}
+      if(!ownedMedia){ownedMedia=new browser.Audio();ownedMedia.preload="none";ownedMedia.playsInline=true;ownedMedia.setAttribute?.("playsinline","");ownedMedia.setAttribute?.("webkit-playsinline","")}
+      ownedMedia.muted=false;ownedMedia.volume=1;
       player=ownedMedia;
      }
      media=player;
@@ -162,7 +166,7 @@
      if(pending&&typeof pending.then==="function")pending.then(verifyProgress,fallback);
     }catch(error){fallback(error)}
    }
-   if(options?.preferVoice&&!callerMedia)preferVoice(0);else tryClip(0);
+   if(options?.preferVoice&&!callerMedia&&!localFirst&&!clips.length)preferVoice(0);else tryClip(0);
   }
   function stop(){serial++;clearWatchdog();clearMedia();stopNative()}
   try{synth()?.getVoices?.()}catch(_){} // Warm the OS voice catalog without speaking.
