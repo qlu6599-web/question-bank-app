@@ -97,7 +97,7 @@
    const report=(status,detail={})=>{if(token===serial){try{options?.onStatus?.(status,detail)}catch(_){}}};
    clearWatchdog();clearMedia();stopNative();
    const requestedKey=options?.clipKey;
-   const key=typeof requestedKey==="string"&&requestedKey.startsWith("bec-slow:")&&browser.BEC_CONTEXT_AUDIO?.[requestedKey]?requestedKey:keyFor(text), supplied=options?.media;
+   const key=typeof requestedKey==="string"&&(requestedKey.startsWith("bec-slow:")||requestedKey.startsWith("bec-guide:"))&&browser.BEC_CONTEXT_AUDIO?.[requestedKey]?requestedKey:keyFor(text), supplied=options?.media;
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
    const clips=callerMedia||browser.Audio?clipsFor(key):[];
    let triedOffline=false,triedNative=false;

@@ -364,16 +364,30 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   return {ipa:base?.[0]||A.coach(k,entry.ipa||item?.ph||"").ipa,zh:base?.[1]||entry.zh||item?.zh||""}
  }
  function partsOf(text){return G?.tokens(text)||String(text).match(/\d+(?:[.,:]\d+)*(?:%|st|nd|rd|th)?|[A-Za-z]+(?:['’][A-Za-z]+)*/gi)||[]}
- function play(text,slow=false,chips=[],control=null,backup=false){
+ function teachingClip(word){const k=key(G?.clean(word)||word);return global.BEC_SYLLABLES?.[k]&&global.BEC_CONTEXT_AUDIO?.["bec-guide:"+k]?"bec-guide:"+k:null}
+ function phraseClip(text){const k="bec-slow:"+key(G?.clean(text)||text);return global.BEC_CONTEXT_AUDIO?.[k]?k:null}
+ function showSyllables(panel,word){
+  const guide=global.BEC_SYLLABLES?.[key(G?.clean(word)||word)];if(!guide||!teachingClip(word))return false;
+  panel.replaceChildren();panel.hidden=false;
+  add(panel,"small","音节拆读 · 美式示范","lp-teach-label");
+  const row=add(panel,"div",undefined,"lp-teach-spelling");const parts=guide.spelling?.length?guide.spelling:[word];
+  for(const [i,part] of parts.entries()){if(i)add(row,"span","–","lp-teach-separator");add(row,"strong",part)}
+  add(panel,"div","/"+guide.chunks.join(".")+"/","lp-teach-ipa");
+  add(panel,"small",guide.chunks.length===1?"单音节：慢读一次，再完整读一次。":"每个音节慢读一次，再完整读整个单词。","lp-teach-label");
+  const b=btn(panel,"🔊 音节拆读＋整词",()=>b.dataset.playing?stopReading():play(word,true,[],b,false,true),"lp-btn lp-primary lp-teach-button");
+  return true;
+ }
+ function play(text,slow=false,chips=[],control=null,backup=false,teach=false){
   stopReading();const id=playId,parts=slow?partsOf(text):[G?.clean(text)||text];if(!parts.length)parts.push(text);
   if(control){const old=control.textContent;control.textContent="■ 停止";control.dataset.playing="1";resetPlayer=()=>{control.textContent=old;delete control.dataset.playing}}
   // A single prerecorded clip with gaps avoids delayed autoplay restrictions on iPhone.
-  const slowKey="bec-slow:"+key(G?.clean(text)||text);
-  if(slow&&parts.length>1&&global.BEC_CONTEXT_AUDIO?.[slowKey]){
-   status.textContent="逐词慢读 · 每词停顿";
-   speak(G?.clean(text)||text,false,{clipKey:slowKey,preferVoice:false,onStatus:v=>{
+  const guided=teach&&teachingClip(text),directKey=guided||(slow&&parts.length>1&&phraseClip(text));
+  if(directKey){
+   const message=guided?"音节拆读 → 完整单词":"逐词慢读 → 完整短语";
+   status.textContent=message;
+   speak(G?.clean(text)||text,false,{clipKey:directKey,preferVoice:false,onStatus:v=>{
     if(id!==playId)return;
-    if(v==="playing")status.textContent="逐词慢读 · 每词停顿";
+    if(v==="playing")status.textContent=message;
     if(v==="ended"||v==="failed"){stopReading();if(v==="failed")status.textContent="未能播放，请再点一次喇叭。"}
    }});
    return;
@@ -397,10 +411,10 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  function reader(parent,text,hide=false){
   const controls=add(parent,"div",undefined,"lp-play"),words=partsOf(text),chips=[];
   const normal=btn(controls,"🔊 正常朗读",()=>normal.dataset.playing?stopReading():play(text,false,[],normal));
-  const slow=btn(controls,words.length>1?"逐词慢读":"慢速朗读",()=>{if(slow.dataset.playing){stopReading();return}if(strip)strip.hidden=false;play(text,true,chips,slow)});
+  const slow=btn(controls,words.length>1?(phraseClip(text)?"逐词慢读＋整句":"逐词慢读"):(teachingClip(text)?"音节拆读＋整词":"慢速朗读"),()=>{if(slow.dataset.playing){stopReading();return}if(strip)strip.hidden=false;if(words.length===1)showSyllables(guidePanel,text);play(text,true,chips,slow,false,words.length===1)});
   btn(controls,"备用朗读",()=>play(text,false,[],null,true));
-  const strip=add(parent,"div",undefined,"word-strip");strip.hidden=hide||!words.length;
-  for(const [index,word] of words.entries()){const contextual=G?.explain?.(words,index),info=contextual?.ipa&&contextual?.zh?contextual:pronInfo(word),b=btn(strip,"",()=>play(word,true,[b]),"word-tile");chips.push(b);add(b,"strong",word);if(info.ipa)add(b,"span",info.ipa);if(info.zh)add(b,"small",info.zh);b.setAttribute("aria-label","听 "+word+" "+info.ipa)}
+  const strip=add(parent,"div",undefined,"word-strip");strip.hidden=hide||!words.length;const guidePanel=add(parent,"div",undefined,"lp-teach-box");guidePanel.hidden=true;
+  for(const [index,word] of words.entries()){const contextual=G?.explain?.(words,index),info=contextual?.ipa&&contextual?.zh?contextual:pronInfo(word),b=btn(strip,"",()=>{showSyllables(guidePanel,word);play(word,true,[b],null,false,true)},"word-tile");chips.push(b);add(b,"strong",word);if(info.ipa)add(b,"span",info.ipa);if(info.zh)add(b,"small",info.zh);b.setAttribute("aria-label","听 "+word+" "+info.ipa)}
   return strip
  }
  function speechItem(q,w){
@@ -576,26 +590,26 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   add(body,"h2",recall?"根据中文，写出商务短语":listening?"听短语，填写重点词":"补全商务搭配");
   add(body,"small",s.contextStage||"BEC 商务词汇","lp-overline");
   const card=add(body,"div",undefined,"lp-context-card");
-  const strip=add(card,"div",undefined,"lp-context-phrase"),meaning=add(card,"div",undefined,"lp-context-meaning");meaning.hidden=true;
+  const strip=add(card,"div",undefined,"lp-context-phrase"),meaning=add(card,"div",undefined,"lp-context-meaning");meaning.hidden=true;const guidePanel=add(card,"div",undefined,"lp-teach-box");guidePanel.hidden=true;
   if(recall&&!f){add(strip,"strong",r.zh)}
   else{
    for(const tok of G.tokens(r.en)){
     const missing=key(tok)===key(r.focus)&&!f;
     if(missing){add(strip,"strong","_____","lp-context-blank");continue}
-    const p=pronInfo(tok),b=btn(strip,tok,()=>{},"lp-context-token");holdMeaning(b,meaning,tok+" "+p.ipa+" · "+p.zh,()=>play(tok,false));
+    const p=pronInfo(tok),b=btn(strip,tok,()=>{},"lp-context-token");holdMeaning(b,meaning,tok+" "+p.ipa+" · "+p.zh,()=>{showSyllables(guidePanel,tok);play(tok,true,[],null,false,true)});
    }
    const translate=btn(card,"长按或点击查看整句中文",()=>{},"lp-context-hint");holdMeaning(translate,meaning,r.zh);let phraseHold;strip.onpointerdown=e=>{if(e.target!==strip&&e.target.tagName==="BUTTON")return;phraseHold=setTimeout(()=>{meaning.textContent=r.zh;meaning.hidden=false},450)};strip.onpointerup=strip.onpointercancel=strip.onpointerleave=()=>clearTimeout(phraseHold);
   }
   if(!recall||f){
    const controls=add(card,"div",undefined,"lp-play");
    const normal=btn(controls,"🔊 正常朗读",()=>play(r.en,false,[],normal));
-   const slow=btn(controls,"逐词慢读",()=>play(r.en,true,[],slow));
+   const slow=btn(controls,phraseClip(r.en)?"逐词慢读＋整句":"逐词慢读",()=>slow.dataset.playing?stopReading():play(r.en,true,[],slow));
    btn(controls,"备用朗读",()=>play(r.en,false,[],null,true));
   }
   if(f){
    const panel=add(body,"div",undefined,f.ok?"lp-feedback lp-right":"lp-feedback lp-wrong");add(panel,"strong",f.ok?"✓ 正确":"再试一次");
    if(!f.ok)add(panel,"p","你的答案："+f.value);
-   add(panel,"p",r.en+" · "+r.zh);const p=pronInfo(r.focus);add(panel,"p",r.focus+" "+p.ipa+" · "+p.zh);if(!f.ok)add(panel,"small","注意该词在这组搭配中的用法。");
+   add(panel,"p",r.en+" · "+r.zh);const p=pronInfo(r.focus);add(panel,"p",r.focus+" "+p.ipa+" · "+p.zh);showSyllables(guidePanel,r.focus);if(!f.ok)add(panel,"small","注意该词在这组搭配中的用法。");
    if(!f.ok)for(const msg of typedDiff(target,f.value,"en").slice(0,4))add(panel,"small",msg);
    if(f.ok)btn(foot,"继续下一题",next,"lp-btn lp-primary");
    else{add(panel,"small","已加入错题库，稍后可以重练。");btn(foot,"下一题",next,"lp-btn lp-primary");btn(foot,"重新练习",()=>{s.feedback=null;save();renderQuestion()},"lp-btn");}return;
