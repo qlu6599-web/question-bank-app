@@ -12,8 +12,10 @@ function make(){const words=new Map(),phrases=new Map(),readings=[],pending=[];
  return {word,phrase,reading,result:()=>({words:[...words.values()],phrases:[...phrases.values()],readings,pending:[...new Map(pending.map(x=>[id(x.en),x])).values()].filter(x=>!words.has(id(x.en)))})}
 }
 function sentences(text){return String(text||"").replace(/\r/g," ").replace(/\n\s*/g," ").split(/(?<=[.!?])\s+(?=[A-Z“"'])/).map(s=>clean(s).replace(/^(?:Dear [^:]+:|Hi [^:]+:)\s*/,"")).filter(s=>english(s)&&s.split(/\s+/).length>=3&&s.length<=1020);}
-function pre({words=[],pack,core,examplesFor,meaning,ipa,labels={},translation}){
+function pre({words=[],pack,core,examplesFor,meaning,ipa,labels={},translation,common900}){
  const b=make();
+ const numbered=(common900?.rows||[]).filter(r=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=1&&r[0]<=900&&english(clean(r[1]))&&typeof r[2]==="string").map(([number,en,zh,page,quality])=>({id:"c900-"+number,number,en:clean(en),zh:clean(zh),page,quality,source:["BEC 初级常用语900句"],theme:"第 "+number+" 句 · 原资料第 "+page+" 页"}));
+ for(const item of numbered)b.phrase(item.en,item.zh,"BEC 初级常用语900句",null,"常用语900句");
  for(const row of pack?.phrases||[])b.phrase(row[0],row[1],"初级常用语",null,"口语常用句");
  for(const row of core?.phrases||[])b.phrase(row.term,row.meaning,"核心商务短语",row.example_en,"核心商务搭配");
  for(const row of core?.words||[]){b.word(row.term,row.meaning,"核心商务词汇",{example:row.example_en?[row.example_en,row.example_zh]:null});if(row.example_en)b.phrase(row.example_en,row.example_zh,"核心商务搭配",null,row.category)}
@@ -27,7 +29,7 @@ function pre({words=[],pack,core,examplesFor,meaning,ipa,labels={},translation})
   for(const key of sourceKeys)for(const r of w.pdfSources?.[key]||[]){b.word(r.term,r.zh,labels[key]?.label||key,{ph:r.ph,example:r.examples?.[0]});for(const e of r.examples||[])b.phrase(e[0],e[1],labels[key]?.label||key);}
  }
  for(let i=0;i<(pack?.pages||pack?.scans?.length||0);i++)b.reading("pre-scan-"+i,"初级常用语原页 · "+(i+1),"",{group:"pre",page:i});
- return {...b.result(),activated:!!pack};
+ return {...b.result(),activated:!!pack,common900:numbered,common900Report:common900?.report||null};
 }
 const rawNames=["词汇记忆技巧","背单词三大原则","国际金融词汇","商务信函常用句型","近义词辨析","商务邮件常用语","BEC 通关词汇","中级高频词表","中级高频词汇讲解","写作范文"];
 function mid(m){
