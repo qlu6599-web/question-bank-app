@@ -1180,7 +1180,7 @@ window.mountEnglishStudy = (options={}) => {
  </div>
 </dialog>
 <div id="toast" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#214875;color:white;padding:12px 18px;border-radius:12px;display:none;max-width:90vw" role="status"></div>
-<script src="./data/seed-01.js?v=20261120"></script>
+<script src="./word-gloss.js?v=20261226-gloss1"></script><script src="./data/seed-01.js?v=20261120"></script>
 <script src="./data/seed-02.js?v=20261120"></script>
 <script src="./data/seed-03.js?v=20261120"></script>
 <script src="./data/seed-04.js?v=20261120"></script>
@@ -1374,7 +1374,7 @@ function applyPdfCoverage(){
 applyPdfCoverage();
 const pdfRows=w=>Object.values(w.pdfSources||{}).flat();
 const hasMeaning=s=>!!s&&!/释义待补|中文待补/.test(s);
-const meaning=w=>CORE.get(w.w.toLowerCase())?.meaning||(hasMeaning(w.zh)?w.zh:w.supplements?.business?.zh||w.supplements?.pet?.zh||pdfRows(w).find(row=>hasMeaning(row.zh))?.zh||w.zh)||"中文释义待补";
+const meaning=w=>CORE.get(w.w.toLowerCase())?.meaning||(hasMeaning(w.zh)?w.zh:w.supplements?.business?.zh||w.supplements?.pet?.zh||pdfRows(w).find(row=>hasMeaning(row.zh))?.zh||window.BECGloss?.lookup(w.w).zh||w.zh)||"中文释义待补";
 const examplesFor=w=>{
  const c=CORE.get(w.w.toLowerCase()),items=[],add=(en,zh,tag)=>{if(en&&!items.some(e=>norm(e.en)===norm(en)))items.push({en,zh,tag})};
  if(c?.example_en)add(c.example_en,c.example_zh,"核心词汇 PDF 原文");
@@ -1496,7 +1496,7 @@ function vocabExample(e,preview=false){
  return '<div class="example'+(preview?' example-preview':'')+'">'+(e.tag&&!preview?'<small class="chip">'+esc(e.tag)+'</small>':'')+spokenExample(e.en,e.zh)+'</div>';
 }
 function explain(w,compactCard=false,controls=""){
- const key=w.w.toLowerCase(),u=V11_USAGE[key],c=CORE.get(key),b=w.supplements?.business,pet=w.supplements?.pet,ph=w.ph||V11_IPA[key]||b?.ph||"音标待补充",examples=examplesFor(w);
+ const key=w.w.toLowerCase(),u=V11_USAGE[key],c=CORE.get(key),b=w.supplements?.business,pet=w.supplements?.pet,ph=window.BECGloss?.describe(w.w).ipa||w.ph||V11_IPA[key]||b?.ph||"音标待补充",examples=examplesFor(w);
  const sourceBadges=(pet?' <span class="chip">PET 2023'+(pet.page?' · 第 '+esc(pet.page)+' 页':'')+'</span>':'')+(b?' <span class="chip">商务英语补充</span>':'')+pdfBadges(w);
  const alternates=studyAliases(w);
  const businessMeaning=b&&b.zh!==meaning(w)?'<div class="explain"><b>商务含义</b><p>'+esc(b.zh)+'</p></div>':'';
@@ -1653,7 +1653,7 @@ let pathCore=null;const pathCoreReady=fetch("./core-vocabulary-150.json?v=202611
    ? {words:fixed,label:"今日固定词单"}
    : {words:candidates().filter(isChinese).slice(0,state.goal||15),label:"按所选词库出题"};
  }
- const ipaFor=w=>w.ph||V11_IPA[w.w.toLowerCase()]||w.supplements?.business?.ph||"";
+ const ipaFor=w=>window.BECGloss?.describe(w.w).ipa||w.ph||V11_IPA[w.w.toLowerCase()]||w.supplements?.business?.ph||"";
  if(window.BECMeaningChoice){
   meaningCtl=window.BECMeaningChoice.mount({root:meaningPanel,launch:meaningLaunch,
    allWords:()=>WORDS,getSelection:selectedTerms,meaning,examplesFor,ipa:ipaFor,speak,
@@ -1961,7 +1961,7 @@ if(sessionStorage.getItem('bec-open-middle')||new URLSearchParams(location.searc
  sessionStorage.removeItem('bec-open-middle');document.getElementById('openVantage').click();
 }
 })();</script><dialog id="lpDialog" aria-labelledby="lpTitle"><div class="lp-shell"><div class="lp-head"><button id="lpClose" type="button" aria-label="退出关卡">×</button><h2 id="lpTitle">BEC 闯关</h2></div><progress id="lpProgress" max="1" value="0" aria-label="本关进度"></progress><p id="lpStatus" role="status" aria-live="polite"></p><div id="lpBody"></div><footer id="lpFoot"></footer></div></dialog><script src="./advanced-practice.js?v=20261226-operaasr"></script><script src="./full-corpus.js?v=20261226-operaasr"></script>
-<script src="./local-asr.js?v=20261226-operaasr"></script><script src="./learning-path.js?v=20261226-choice3"></script><script>
+<script src="./local-asr.js?v=20261226-operaasr"></script><script src="./learning-path.js?v=20261226-gloss1"></script><script>
 if(window.BECLearningPath){
  let common900Promise=null;
  function getCommon900(){
@@ -1982,10 +1982,10 @@ if(window.BECLearningPath){
  }
  const pathApp=window.BECLearningPath.mount({
  host:document.getElementById('learningPath'),dialog:document.getElementById('lpDialog'),
- preliminary:async()=>{await pathCoreReady;const common900=await getCommon900();return BECTotalCorpus.pre({words:WORDS,pack:myPack,common900,core:pathCore,examplesFor,meaning,ipa:w=>w.ph||V11_IPA[w.w.toLowerCase()]||w.supplements?.business?.ph||"",labels:PDF_GROUPS,translation:window.BEC_TRANSLATION_DATA})},
+ preliminary:async()=>{await pathCoreReady;const common900=await getCommon900();return BECTotalCorpus.pre({words:WORDS,pack:myPack,common900,core:pathCore,examplesFor,meaning,ipa:w=>window.BECGloss?.describe(w.w).ipa||w.ph||V11_IPA[w.w.toLowerCase()]||w.supplements?.business?.ph||"",labels:PDF_GROUPS,translation:window.BEC_TRANSLATION_DATA})},
  middle:async()=>BECTotalCorpus.mid(await useScans('vantage1')),
  readingAsset:async(asset)=>{if(asset.group==="pre"){const pages=await useScans(myPack?.scanKey||"current");return pages?.[asset.page]}const m=await useScans("vantage1");return m?.raw?.[asset.doc]?.[asset.page]},
- speak,stop:()=>becAudio?.stop(),record:w=>log(w.en,w.zh,'word',true),lookupPron:term=>{const w=INDEX.get(term.toLowerCase());return w?{ipa:w.ph||(typeof V11_IPA!=='undefined'?V11_IPA[w.w.toLowerCase()]:null)||w.supplements?.business?.ph||'',zh:meaning(w)}:{}},
+ speak,stop:()=>becAudio?.stop(),record:w=>log(w.en,w.zh,'word',true),lookupPron:term=>{const gloss=window.BECGloss?.lookup(term);if(gloss?.ipa&&gloss.zh)return gloss;const w=INDEX.get(term.toLowerCase());return w?{ipa:w.ph||(typeof V11_IPA!=='undefined'?V11_IPA[w.w.toLowerCase()]:null)||w.supplements?.business?.ph||'',zh:meaning(w)}:{}},
  activateMiddle:()=>document.getElementById('openVantage').click()
  });
  document.querySelectorAll("[data-lp-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.lpTab));

@@ -1,5 +1,6 @@
 (function(global){
 "use strict";
+const G=global.BECGloss;
 const STORE="bec-learning-path-v1",BATCH=5,GOAL=2,A=global.BECAdvanced;if(!A)return;
 const priority=("hello hi i you we my your name am is are have do work office company business job help time day week meeting email send receive reply customer client contact call phone message visit appointment confirm schedule arrange cancel order product service price quotation quote discount quantity total amount contract agreement sign signature payment pay invoice tax account receipt bank delivery acceptance project software hardware renewal renew deadline support training report team manager colleague sales cost budget profit revenue expense purchase supplier purchase order purchase agreement negotiate negotiate price offer proposal request approve approval reject check review change update complete finish follow up due date overdue balance deposit installment annual monthly annual report customer service sales representative sales director marketing market research target performance strategy finance financial statement cash flow turnover revenue assets liability budget forecast accountancy accountant credit debit audit interest investment economy competition distributor distribution negotiation tender invoice payment term installment leverage operation operations efficiency productivity profitability").split(" ");
 const examples={
@@ -180,9 +181,24 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  for(const [i,item] of stops.entries()){const row=add(route,"div",undefined,"lp-map-stop");const n=add(row,"span",item.icon,"lp-map-medal "+(i===0?"lp-map-active":""));const desc=add(row,"div",undefined,"lp-map-label");add(desc,"b",item.name);add(desc,"small",item.sub); if(i===0)btn(row,"进入",()=>open(false),"lp-map-enter");else add(row,"span","›","lp-map-arrow")}
  const nextUnit=add(host,"div",undefined,"lp-next-unit");add(nextUnit,"span","下一关");add(nextUnit,"b",themeFor(state.selected,done+1));add(nextUnit,"small","完成本关解锁");
  const counts=add(host,"div",undefined,"lp-corpus-counts");const corpus=fullCorpora[state.selected];if(corpus&&!corpus.words.length){add(counts,"small","当前级别资料未激活，请先打开学习资料。")}else if(corpus){const wc=pools[state.selected]?.length||0,pc=allPhrases(state.selected).length;add(counts,"b",wc.toLocaleString()+" 词汇");add(counts,"b",pc.toLocaleString()+" 短语 / 句型");add(counts,"small",corpus.readings.length+" 份原文 / 原页 · 已学习 "+Object.keys(track.learned).length+" 词、"+Object.keys(phraseState(track).learned).length+" 短语");if(state.selected==="preliminary"){const total=corpus.common900?.length||0;add(counts,"small","常用语900句："+total+" / 900 条已整理 · "+Object.keys(commonState(track).learned).length+" 已学"+(corpus.common900Report?" · 原资料缺 83–300":""));}if(corpus.activated===false)add(counts,"small","个人资料尚未激活，当前仅显示已有词库。");if(corpus.pending.length)add(counts,"small",corpus.pending.length+" 个缺中文词条保留在原资料中");}else{add(counts,"small","正在统计全部资料…");const selected=state.selected;getCorpus(selected).then(()=>{if(state.selected===selected)renderHome()}).catch(()=>{if(state.selected===selected)counts.textContent="资料暂未加载，可点击开始学习重试。"})} const tools=add(host,"div",undefined,"lp-tools");for(const [kind,label,icon,sub] of [["review","复习","↻",due+phraseDue+" 项待练"],["phrases","短语","≋",Object.keys(phraseState(track).learned).length+" 已学"],["speaking","跟读","♪",Object.keys(track.speechPending||{}).length?Object.keys(track.speechPending).length+" 项待补练":Object.keys(track.pronunciation||{}).length?Object.keys(track.pronunciation).length+" 词待练":"发音"],["dialogue","对话","…","商务实战"],["readings","资料","▤","原文 / 原页"],...(state.selected==="preliminary"?[["common900","900句","◉","跟读·听写"]]:[])]){let b=btn(tools,"",()=>openQuick(kind),"lp-tool");add(b,"span",icon,"lp-tool-icon");add(b,"b",label);add(b,"small",sub)}
+ if(corpus&&G){
+  const check=add(host,"details",undefined,"lp-corpus-settings");add(check,"summary","检查音标和逐词释义");
+  const report=add(check,"section");check.ontoggle=()=>{
+   if(!check.open||report.childElementCount)return;
+   const collect=list=>list.flatMap(x=>[x.en,Array.isArray(x.example)?x.example[0]:x.example].filter(Boolean));
+   const groups=[["单词与例句",collect(corpus.words)],["短语与例句",collect(allPhrases(state.selected))],["常用语",collect(corpus.common900||[])]];
+   for(const [label,lines] of groups){if(!lines.length)continue;const r=G.audit(lines);
+    add(report,"p",label+" · "+r.count.toLocaleString()+" 个词次，"+(r.missing.length?r.missing.length+" 个词待补":"音标和释义齐全"));
+    if(r.missing.length)add(report,"p",r.missing.join(" · "),"lp-muted");
+   }
+   add(report,"small","按当前已载入资料统计。标「美」的为美式读音，中文为常见词义。","lp-muted");
+  };
+ }
  const config=add(host,"details",undefined,"lp-corpus-settings");add(config,"summary","每关学习数量");const fields=add(config,"div");for(const [key,label,values] of [["words","新词",[5,10,15,20]],["phrases","短语",[3,5,8,10]]]){let field=add(fields,"label",label),select=add(field,"select");for(const n of values){let o=add(select,"option",String(n));o.value=String(n);o.selected=n===state.settings[key]}select.onchange=()=>{state.settings[key]=Number(select.value);save();renderHome()}};
  }
- function getCorpus(track){if(pools[track])return Promise.resolve(pools[track]);if(loading[track])return loading[track];loading[track]=(async()=>{const raw=track==="preliminary"?await preliminary():await middle(),corpus=Array.isArray(raw)?{words:raw,phrases:[],readings:[],pending:[]}:raw||{words:[],phrases:[],readings:[],pending:[]};setCorpus(track,corpus);const list=ordered(corpus.words);if(list.length)pools[track]=list;return list})().finally(()=>delete loading[track]);return loading[track]}
+ function getCorpus(track){if(pools[track])return Promise.resolve(pools[track]);if(loading[track])return loading[track];loading[track]=(async()=>{const raw=track==="preliminary"?await preliminary():await middle(),corpus=Array.isArray(raw)?{words:raw,phrases:[],readings:[],pending:[]}:raw||{words:[],phrases:[],readings:[],pending:[]};if(G){for(const row of [...corpus.words,...corpus.phrases,...(corpus.common900||[])]){
+    row.en=G.clean(row.en);if(Array.isArray(row.example)&&row.example[0])row.example=[G.clean(row.example[0]),row.example[1]];else if(typeof row.example==="string")row.example=G.clean(row.example);
+   }}setCorpus(track,corpus);const list=ordered(corpus.words);if(list.length)pools[track]=list;return list})().finally(()=>delete loading[track]);return loading[track]}
  async function loadPool(track){const mine=++ticket;try{const list=await getCorpus(track);return mine===ticket?list:null}catch(_){return null}}
  async function open(review){
   quickMode=false;const track=state.selected; if(!dialog.open)dialog.showModal();title.textContent=levelName()+"闯关";status.textContent="正在准备课程…";body.replaceChildren();foot.replaceChildren();progress.value=0;
@@ -219,18 +235,19 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   i:["/aɪ/","我"],am:["/æm/","是（与 I 连用）"],from:["/frɒm/","来自"],china:["/ˈtʃaɪnə/","中国"],"i'm":["/aɪm/","我是"],"it's":["/ɪts/","它是"],a:["/eɪ/","一个"],an:["/æn/","一个"],the:["/ðə/，/ðiː/","这／那（特指）"],alex:["/ˈælɪks/","亚历克斯"],hello:["/həˈləʊ/","你好"],hi:["/haɪ/","你好"],nice:["/naɪs/","愉快的"],to:["/tuː/","到／用于动词前"],meet:["/miːt/","见到"],you:["/juː/","你／你们"],too:["/tuː/","也"],student:["/ˈstjuːdənt/","学生"],please:["/pliːz/","请"],send:["/send/","发送"],me:["/miː/","我（宾格）"],invoice:["/ˈɪnvɔɪs/","发票"],we:["/wiː/","我们"],are:["/ɑː/","是"],is:["/ɪz/","是"],my:["/maɪ/","我的"],name:["/neɪm/","名字"],for:["/fɔː/","为了／给"],and:["/ænd/","和"],in:["/ɪn/","在……里"],of:["/ɒv/","……的"],on:["/ɒn/","在……上"],at:["/æt/","在"],can:["/kæn/","能／可以"],company:["/ˈkʌmpəni/","公司"],shanghai:["/ˌʃæŋˈhaɪ/","上海"]
  };
  function pronInfo(word){
+  const gloss=G?.lookup(word);if(gloss?.ipa&&gloss.zh)return gloss;
   const k=key(word),base=basic[k],entry=lookupPron?.(word)||{},item=pool.find(x=>x.id===k);
   return {ipa:base?.[0]||A.coach(k,entry.ipa||item?.ph||"").ipa,zh:base?.[1]||entry.zh||item?.zh||""}
  }
- function partsOf(text){return String(text).match(/\d+(?:[.,:]\d+)*(?:%|st|nd|rd|th)?|[A-Za-z]+(?:['’][A-Za-z]+)*/gi)||[]}
+ function partsOf(text){return G?.tokens(text)||String(text).match(/\d+(?:[.,:]\d+)*(?:%|st|nd|rd|th)?|[A-Za-z]+(?:['’][A-Za-z]+)*/gi)||[]}
  function play(text,slow=false,chips=[],control=null){
-  stopReading();const id=playId,parts=slow?partsOf(text):[text];if(!parts.length)parts.push(text);
+  stopReading();const id=playId,parts=slow?partsOf(text):[G?.clean(text)||text];if(!parts.length)parts.push(text);
   if(control){const old=control.textContent;control.textContent="■ 停止";control.dataset.playing="1";resetPlayer=()=>{control.textContent=old;delete control.dataset.playing}}
   function step(i){
    if(id!==playId)return;
    status.textContent=slow?"慢读 "+(i+1)+" / "+parts.length:"正在朗读…";
    let done=false;
-   speak(parts[i],slow,{preferVoice:true,onStatus:v=>{
+   speak((slow||parts.length===1&&!text.includes(" "))&&G?.lookup(parts[i]).spoken||parts[i],slow,{preferVoice:true,onStatus:v=>{
     if(id!==playId||done)return;
     if(v==="playing"){highlight?.classList.remove("reading-now");highlight=chips[i];highlight?.classList.add("reading-now");highlight?.scrollIntoView?.({block:"nearest"})}
     if(v==="failed"||v==="ended"){
@@ -412,7 +429,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   micCleanup?.();micCleanup=null;stopReading();sequence=[];body.replaceChildren();foot.replaceChildren();body.scrollTop=0;status.textContent="";
   const s=session();if(!s)return;const q=s.queue[s.index];progress.max=s.queue.length;progress.value=s.index;title.textContent=quickMode?(s.kind==="review"?"智能复习":s.kind==="speaking"?"语音跟读":s.kind==="phrases"?"短语训练":s.kind==="readings"?"资料闯关":s.kind==="common900"?"常用语900句":"商务情景对话"):levelName()+" · 第 "+(state.tracks[s.track].lessons.filter(l=>!l.review).length+1)+" 关";
   if(!q){const completedQuick=quickMode;const result=finish(state,completedQuick);save();renderHome();progress.value=progress.max;title.textContent="练习完成";add(body,"div","✓","lp-celebrate");add(body,"h2","完成得很好！");add(body,"p","获得 "+result.xp+" XP"+(result.newCount?" · "+result.newCount+" 个新词":"")+(result.phraseCount?" · "+result.phraseCount+" 个短语":""));add(body,"p","共作答 "+result.attempts+" 次"+(result.retries?"，错题已重练。":"。"));if(result.deferredSpeech)add(body,"p",result.deferredSpeech+" 项跟读待补练，未算作发音通过。可返回路线打开语音跟读。","lp-feedback lp-neutral");if(["speaking","dialogue","phrases","readings","common900"].includes(result.kind))btn(foot,"继续练习",()=>openQuick(result.kind),"lp-btn lp-primary");else if(!completedQuick)btn(foot,"继续下一关",()=>open(false),"lp-btn lp-primary");else btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");btn(foot,"返回路线",()=>dialog.close());if(!completedQuick||result.kind==="review")for(const id of result.words){const w=s.words.find(x=>x.id===id);if(w)record?.(w)}return}
-  const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(!w.id&&q.type!=="dialogue"&&q.type!=="reading"&&!q.coach){status.textContent="该词条不存在";return}
+  const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(G){if(w.en)w.en=G.clean(w.en);if(q.type==="speak")q.target=G.clean(q.target)}if(!w.id&&q.type!=="dialogue"&&q.type!=="reading"&&!q.coach){status.textContent="该词条不存在";return}
   add(body,"p",(s.index+1)+" / "+s.queue.length+(q.retry?" · 错题再练":""),"lp-overline");
   if(["learn","phraseLearn","meaning","phraseMeaning","spell"].includes(q.type)){activeLearn(s,q,w);return}
   const t=state.tracks[s.track],seed=s.started+":"+s.index,feedback=s.feedback;
