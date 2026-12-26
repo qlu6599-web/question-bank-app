@@ -22,11 +22,20 @@ function update(t,id,missed,today=date()){
 }
 const tokens=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[‘’]/g,"\x27").replace(/\b(i|you|we|they)\x27re\b/g,"$1 are").replace(/\bi\x27m\b/g,"i am").replace(/\b(he|she|it)\x27s\b/g,"$1 is").replace(/\b(we|you|they|i)\x27ll\b/g,"$1 will").replace(/\bcan\x27t\b/g,"cannot").replace(/\bdon\x27t\b/g,"do not").replace(/\bwon\x27t\b/g,"will not").replace(/\x27/g,"").replace(/[^a-z0-9]+/g," ").trim().split(/\s+/).filter(Boolean);
 function score(expected,actual){
- let a=tokens(expected),b=tokens(actual),dp=Array.from({length:a.length+1},(_,i)=>Array(b.length+1).fill(0));for(let i=0;i<=a.length;i++)dp[i][0]=i;for(let j=0;j<=b.length;j++)dp[0][j]=j;
- for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
- let i=a.length,j=b.length,missed=[];while(i||j){if(i&&j&&dp[i][j]===dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1)){if(a[i-1]!==b[j-1])missed.push(a[i-1]);i--;j--}else if(i&&dp[i][j]===dp[i-1][j]+1){missed.push(a[i-1]);i--}else j--}
- return {value:a.length?Math.max(0,Math.round(100*(1-dp[a.length][b.length]/a.length))):0,missed:missed.reverse(),recognized:actual};
+ const original=String(expected||"").match(/[A-Za-z0-9]+(?:['’][A-Za-z]+)*/g)||[];
+ const a=original.flatMap((word,i)=>tokens(word).map(token=>({token,i}))),b=tokens(actual);
+ const dp=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
+ for(let i=0;i<=a.length;i++)dp[i][0]=i;for(let j=0;j<=b.length;j++)dp[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1].token===b[j-1]?0:1));
+ const words=original.map(word=>({word,status:"matched",heard:[]})),extras=[];let i=a.length,j=b.length;
+ while(i||j){if(i&&j&&dp[i][j]===dp[i-1][j-1]+(a[i-1].token===b[j-1]?0:1)){let w=words[a[i-1].i];w.heard.unshift(b[j-1]);if(a[i-1].token!==b[j-1])w.status="substituted";i--;j--}else if(i&&dp[i][j]===dp[i-1][j]+1){let w=words[a[i-1].i];if(w.status==="matched")w.status="omitted";i--}else{extras.unshift(b[j-1]);j--}}
+ return {value:a.length?Math.max(0,Math.round(100*(1-dp[a.length][b.length]/a.length))):0,words,extras,missed:words.filter(w=>w.status!=="matched").map(w=>w.word),recognized:actual};
 }
+const coaching={
+hello:["/həˈləʊ/","重音在第二音节；先轻读 hə，再把 əʊ 连起来。"],invoice:["/ˈɪnvɔɪs/","重音在首音节；v 时上齿轻触下唇，末尾 s 不加元音。"],payment:["/ˈpeɪmənt/","重读 pay；第二音节轻读，末尾 nt 连起来，不额外加元音。"],contract:["/ˈkɒntrækt/（名词） /kənˈtrækt/（动词）","名词重读第一音节，动词重读第二音节；æ 张口，末尾 kt 不加元音。"],quotation:["/kwəʊˈteɪʃən/","重音在 tay 对应的 teɪ；ʃ 时双唇略突出，最后轻读 ən。"],business:["/ˈbɪznəs/","两个音节，重读 bɪz，后面的 nəs 轻读。"],customer:["/ˈkʌstəmə/","第一音节重读，后两个音节轻读；不要把每个字母单独念。"],service:["/ˈsɜːvɪs/","首音节长元音，v 上齿轻触下唇并振动声带。"],work:["/wɜːk/","w 时圆唇后迅速展开；元音拉长，末尾 k 不加元音。"],meeting:["/ˈmiːtɪŋ/","首音节 iː 拉长，末尾 ŋ 用舌后部接触软腭。"],thank:["/θæŋk/","θ 舌尖轻放上下齿之间，送气不振动声带；æ 张口。"],the:["/ðə/，/ðiː/","ð 舌尖轻触上下齿之间，发声带振动的摩擦音。"],price:["/praɪs/","p 与 r 连续发音，aɪ 从开口滑向较闭口位置，s 清音收尾。"],email:["/ˈiːmeɪl/","重读首音节 iː；末尾 l 用舌尖触上齿龈。"],please:["/pliːz/","p 与 l 连读；iː 拉长，尾音 z 振动声带。"],renewal:["/rɪˈnjuːəl/","重读 njuː，最后 əl 轻读。"],delivery:["/dɪˈlɪvəri/","重音在第二音节，v 上齿轻触下唇。"],discount:["/ˈdɪskaʊnt/（名词）","名词重读第一音节，aʊ 从开口向圆唇滑动，末尾 nt 收住。"],amount:["/əˈmaʊnt/","开头 ə 轻读，重读 maʊnt，不要在尾音后加元音。"],office:["/ˈɒfɪs/","首音节重读，f 上齿轻触下唇，不振动声带。"],sign:["/saɪn/","g 不发音；aɪ 是滑动元音，末尾 n 舌尖抵上齿龈。"],schedule:["/ˈʃedjuːl/（英式常见）","先发 ʃ，舌面靠近上腭、双唇略突出；重音在第一音节。"]
+};
+const soundTips=[["θ","θ：舌尖轻放两齿之间，送气，不振动声带。"],["ð","ð：舌尖轻放两齿之间，振动声带。"],["v","v：上齿轻触下唇，声带振动。"],["w","w：先圆唇再快速打开。"],["æ","æ：嘴张大，舌位靠前。"],["ɪ","ɪ：嘴唇放松，短促发音。"],["iː","iː：嘴角稍向两边，元音拉长。"],["ŋ","ŋ：舌后部触软腭，从鼻腔出气。"],["ʃ","ʃ：唇微圆，舌面靠近上腭，送气。"],["ə","ə：嘴和舌放松，轻短地发音。"]];
+function coach(word,ipa=""){let x=coaching[String(word).toLowerCase()];const standard=x?.[0]||ipa||"";return {ipa:standard,tip:x?.[1]||soundTips.filter(([sym])=>standard.includes(sym)).slice(0,2).map(x=>x[1]).join(" ")||"先听慢速示范，再单独跟读，最后放回整句。"}}
 function sceneFor(track,index){let list=track==="vantage"?scenes.filter(s=>s.advanced):scenes.filter(s=>!s.advanced);return list[index%list.length]}
-g.BECAdvanced={scenes,sceneFor,score,schedule,dueIds,update,date,intervals};
+g.BECAdvanced={scenes,sceneFor,score,coach,schedule,dueIds,update,date,intervals};
 })(typeof window!=="undefined"?window:globalThis);
