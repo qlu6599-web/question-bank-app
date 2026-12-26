@@ -18,6 +18,47 @@ function streak(s){let n=0,start=daily(s)?0:-1;while(daily(s,day(start-n)))n++;r
 function xp(s){return Object.values(s.tracks).flatMap(t=>t.lessons).reduce((n,l)=>n+l.xp,0)}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function shuffled(list,seed){let a=list.slice(),r=hash(seed)||1;for(let i=a.length-1;i>0;i--){r^=r<<13;r^=r>>>17;r^=r<<5;const j=(r>>>0)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// Original business collocations; each phrase has a natural example.
+const phraseGroups={
+ preliminary:[
+ ["初次见面",["nice to meet you","很高兴认识你","Nice to meet you, too."],["work for","为……工作","I work for a software company."],["my name is","我的名字是……","My name is Alex."]],
+ ["安排会议",["make an appointment","预约","Can I make an appointment?"],["attend a meeting","参加会议","I will attend a meeting."],["send a meeting link","发送会议链接","Please send a meeting link."]],
+ ["询价与报价",["ask for a quotation","索取报价单","I would like to ask for a quotation."],["include tax","含税","Does the price include tax?"],["offer a discount","提供折扣","We can offer a discount."]],
+ ["合同确认",["sign a contract","签署合同","We need to sign a contract."],["confirm the amount","确认金额","Please confirm the amount."],["check the details","核对明细","I will check the details."]],
+ ["开票与回款",["issue an invoice","开具发票","Could you issue an invoice?"],["make a payment","付款","We will make a payment tomorrow."],["check the payment","核对回款","I will check the payment."]],
+ ["续约服务",["renew the contract","续签合同","We need to renew the contract."],["expire next month","下个月到期","The service will expire next month."],["send a quotation","发送报价单","I will send a quotation."]],
+ ["验收与交付",["arrange a test","安排测试","We can arrange a test."],["deliver the goods","交付货物","We will deliver the goods on Monday."],["confirm the results","确认结果","Please confirm the results."]],
+ ["邮件沟通",["reply to an email","回复邮件","I will reply to an email."],["attach a file","添加附件","Please attach a file."],["keep in touch","保持联系","Let's keep in touch."]],
+ ["办公协作",["check with finance","与财务确认","I will check with finance."],["follow up","跟进","I will follow up tomorrow."],["prepare a report","准备报告","We need to prepare a report."]],
+ ["客户服务",["solve a problem","解决问题","We can solve a problem together."],["provide support","提供支持","We provide support to clients."],["answer a question","回答问题","May I answer a question?"]]],
+ vantage:[
+ ["付款条款协商",["extend the payment period","延长付款期限","Could we extend the payment period?"],["make an advance payment","支付预付款","We can make an advance payment."],["revise the schedule","修订时间表","We will revise the schedule."]],
+ ["续约谈判",["review the pricing","审查定价","We need to review the pricing."],["provide a breakdown","提供分项明细","Could you provide a breakdown?"],["negotiate the terms","协商条款","We are ready to negotiate the terms."]],
+ ["交付延期",["meet the deadline","按时完成","We are working to meet the deadline."],["manage the risk","管理风险","We need to manage the risk."],["provide an update","提供进展更新","Please provide an update."]],
+ ["商务往来",["reach an agreement","达成协议","We hope to reach an agreement."],["raise a concern","提出疑虑","I would like to raise a concern."],["follow up on the proposal","跟进方案","I will follow up on the proposal."]]]
+};
+function allPhrases(track){return phraseGroups[track].flatMap(([theme,...list])=>list.map(([en,zh,example])=>({id:en,en,zh,example,theme})))}
+function phraseState(t){return t.phrases??={learned:{},wrong:{},memory:{}}}
+function themeFor(track,index){return phraseGroups[track][index%phraseGroups[track].length][0]}
+function phraseSession(){return {words:[],queue:[],index:0,review:true,newIds:[],correct:0,attempts:0,retries:0,feedback:null,missed:{},started:Date.now()}}
+function addPhrases(s,t,track,index,mode="lesson"){
+ if(s.phraseVersion)return;s.phraseVersion=1;if(mode==="lesson"&&(s.index>0||s.feedback))return;
+ const memory=phraseState(t),all=allPhrases(track),due=new Set(A.dueIds(memory));
+ const current=all.filter(x=>x.theme===themeFor(track,index)),fresh=mode==="review"?[]:mode==="phrases"?all.filter(x=>!memory.learned[x.id]).slice(0,3):current.filter(x=>!memory.learned[x.id]);
+ let repeated=all.filter(x=>due.has(x.id)&&!fresh.some(f=>f.id===x.id)).slice(0,mode==="review"?5:2);
+ if(mode==="phrases"&&!fresh.length&&!repeated.length)repeated=current;
+ const block=[];const push=(phrase,type)=>block.push({type,phrase,id:phrase.id});
+ for(const x of fresh)push(x,"phraseLearn");
+ for(const x of fresh)push(x,"phraseMeaning");
+ for(const x of [...fresh,...repeated])push(x,"phraseBuild");
+ for(const x of [...fresh,...repeated])push(x,"phraseListen");
+ s.phraseIds=[...fresh,...repeated].map(x=>x.id);s.phraseNew=fresh.map(x=>x.id);s.phraseMissed={};
+ // Introduce short phrases between vocabulary rounds, rather than adding a long separate lecture.
+ if(mode==="lesson"&&s.index===0&&!s.feedback){const first=Math.min(5,s.queue.length);s.queue.splice(first,0,...block.splice(0,fresh.length));const midpoint=Math.min(s.queue.length,first+fresh.length+4);s.queue.splice(midpoint,0,...block.splice(0,fresh.length));s.queue.push(...block)}else s.queue.push(...block);
+}
+function finishPhrases(s,t){if(!s.phraseIds?.length)return;const memory=phraseState(t);for(const id of s.phraseIds){const missed=!!s.phraseMissed?.[id];A.update(memory,id,missed);if(!missed)delete memory.wrong[id]}for(const id of s.phraseNew||[])memory.learned[id]=true}
+
 function addAdvanced(s,track,index,kind="lesson"){
  if(s.advanced)return;
  const sample=s.words.find(w=>Array.isArray(w.example)&&w.example[0]&&w.example[0].trim().split(/\s+/).length<=12)||s.words[0];
@@ -26,7 +67,7 @@ function addAdvanced(s,track,index,kind="lesson"){
  else if(!s.review&&sample)s.queue.push({type:"speak",id:sample.id,target:sample.example?.[0]||sample.en});
  if(kind==="dialogue"||kind==="lesson"&&!s.review){
   const scene=A.sceneFor(track,index);
-  scene.turns.forEach((turn,i)=>s.queue.push({type:"dialogue",id:sample?.id||"",scene:scene.title,role:scene.role,turn,i,total:scene.turns.length}));
+  const turns=kind==="lesson"?[scene.turns[index%scene.turns.length]]:scene.turns;turns.forEach((turn,i)=>s.queue.push({type:"dialogue",id:sample?.id||"",scene:scene.title,role:scene.role,turn,i,total:turns.length}));
  }
  s.advanced=true;
 }
@@ -34,7 +75,7 @@ function addMixed(s,track,index){
  if(s.mixed||s.review||!s.words.length)return;s.mixed=true;const id=s.words[0].id;
  const pairs=s.words.filter((w,i,a)=>a.findIndex(x=>key(x.zh)===key(w.zh))===i).slice(0,5);
  if(pairs.length>=2)s.queue.push({type:"pair",id,pairs:pairs.map(w=>({en:w.en,zh:w.zh,id:w.id}))});
- const turn=A.sceneFor(track,index).turns[0],target=turn[2],translation=turn[3];
+ if(s.layout2)return;const turn=A.sceneFor(track,index).turns[0],target=turn[2],translation=turn[3];
  const parts=target.match(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)||[];
  const focus=parts.filter(x=>x.length>=4).sort((a,b)=>b.length-a.length)[0];
  if(focus)s.queue.push({type:"fill",id,target:target.replace(focus,"____"),right:focus,options:[focus,...["meeting","office","payment","tomorrow","confirm"].filter(x=>key(x)!==key(focus)&&!parts.some(p=>key(p)===key(x))).slice(0,3)],translation});
@@ -50,14 +91,12 @@ function lesson(pool,t,review=false){
  const batch=[...fresh,...repeats];
  if(!batch.length)return null;
  const queue=[];
- for(const w of fresh)queue.push({type:"learn",id:w.id});
- for(const w of fresh)queue.push({type:"meaning",id:w.id});
- for(const w of fresh)queue.push({type:"listen",id:w.id});
- for(const w of fresh)queue.push({type:"spell",id:w.id});
+ for(const w of fresh){queue.push({type:"learn",id:w.id});queue.push({type:"meaning",id:w.id})}
+ for(const [i,w] of shuffled(fresh,"interleave"+fresh.map(x=>x.id).join("|")).entries()){queue.push({type:i%2===0?"listen":/^[a-z]{2,12}$/i.test(w.en)?"wordBuild":"spell",id:w.id})}
  for(const w of repeats){queue.push({type:"listen",id:w.id});queue.push({type:"spell",id:w.id})}
  const sample=fresh.find(w=>Array.isArray(w.example)&&w.example[0]?.trim().split(/\s+/).length>=3&&w.example[0]?.trim().split(/\s+/).length<=12&&w.example[1]);
  if(sample)queue.push({type:"sentence",id:sample.id});
- return {words:batch,newIds:fresh.map(w=>w.id),queue,index:0,firstTotal:queue.filter(q=>q.type!=="learn").length,correct:0,attempts:0,retries:0,feedback:null,review,track:"",started:Date.now(),missed:{}};
+ return {layout2:true,words:batch,newIds:fresh.map(w=>w.id),queue,index:0,firstTotal:queue.filter(q=>q.type!=="learn").length,correct:0,attempts:0,retries:0,feedback:null,review,track:"",started:Date.now(),missed:{}};
 }
 function distractors(w,pool,type,seed){
  const field=type==="meaning"?"zh":"en",right=w[field],decoys=[],seen=new Set([key(right)]);
@@ -68,16 +107,16 @@ function questionAnswer(q,w){return q.type==="fill"||q.type==="translate"?q.righ
 function same(a,b){return key(a).replace(/[.!?,;:]+$/,"")===key(b).replace(/[.!?,;:]+$/,"")}
 function answer(s,t,q,w,value){
  if(s.feedback)return s.feedback;
- const right=questionAnswer(q,w),ok=same(value,right);
- s.attempts++;if(ok){s.correct++;if(s.review&&!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id&&t.wrong[w.id])t.wrong[w.id]--}
- else{if(q.type!=="dialogue"&&w?.id){s.missed??={};s.missed[w.id]=true;t.wrong[w.id]=(t.wrong[w.id]||0)+1;}s.retries++;s.queue.push({...q,retry:true})}
+ const right=q.phrase?(q.type==="phraseMeaning"?q.phrase.zh:q.phrase.en):questionAnswer(q,w),ok=same(value,right);
+ s.attempts++;if(ok){s.correct++;if(s.review&&!q.phrase&&!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id&&t.wrong[w.id])t.wrong[w.id]--}
+ else{if(q.phrase){const m=phraseState(t);s.phraseMissed??={};s.phraseMissed[q.phrase.id]=true;m.wrong[q.phrase.id]=(m.wrong[q.phrase.id]||0)+1;}else if(!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id){s.missed??={};s.missed[w.id]=true;t.wrong[w.id]=(t.wrong[w.id]||0)+1;}s.retries++;s.queue.push({...q,retry:true})}
  return s.feedback={ok,right,value};
 }
 function finish(state,quick=false){
  const s=quick?state.quick:state.active;if(!s||s.index<s.queue.length)return null;const t=state.tracks[s.track];
- const earned=s.kind==="speaking"||s.kind==="dialogue"?10:s.review?10:20;
+ const earned=s.kind==="speaking"||s.kind==="dialogue"?10:s.review?10:20;finishPhrases(s,t);
  const newIds=s.newIds||(!s.review?s.words.map(w=>w.id):[]);
- const item={day:day(),xp:earned,words:s.words.map(w=>w.id),newCount:newIds.length,review:s.review||quick,attempts:s.attempts,retries:s.retries,track:s.track,kind:s.kind||"lesson"};
+ const item={day:day(),xp:earned,words:s.words.map(w=>w.id),newCount:newIds.length,phraseCount:s.phraseNew?.length||0,review:s.review||quick,attempts:s.attempts,retries:s.retries,track:s.track,kind:s.kind||"lesson"};
  if(!quick||s.kind==="review"){for(const w of s.words){const missed=!!s.missed?.[w.id];A.update(t,w.id,missed);if(!missed)delete t.wrong[w.id]}for(const id of newIds)t.learned[id]=true}
  t.lessons.push(item);if(quick)state.quick=null;else state.active=null;return item;
 }
@@ -90,14 +129,18 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  const title=dialog.querySelector("#lpTitle"),progress=dialog.querySelector("#lpProgress"),body=dialog.querySelector("#lpBody"),foot=dialog.querySelector("#lpFoot"),status=dialog.querySelector("#lpStatus");
  const levelName=()=>state.selected==="preliminary"?"初级":"中级";
  function renderHome(){
- host.replaceChildren();let top=add(host,"div",undefined,"lp-top");let group=add(top,"div");add(group,"small","BEC 每日学习","lp-overline");add(group,"h2","学习路线");let pill=add(top,"div",undefined,"lp-pill");add(pill,"b",String(streak(state))+" 天");add(pill,"small","连续学习");
- let stats=add(host,"div",undefined,"lp-stats");for(let [v,l] of [[daily(state)+"/"+GOAL,"今日关卡"],[xp(state),"XP"],[Object.keys(state.tracks[state.selected].learned).length,"已练词"]]){let x=add(stats,"div");add(x,"b",String(v));add(x,"small",l)}
- let switcher=add(host,"div",undefined,"lp-switch");for(let [k,label] of [["preliminary","BEC 初级"],["vantage","BEC 中级"]]){let b=btn(switcher,label,()=>{state.selected=k;save();renderHome()},"lp-toggle");b.setAttribute("aria-pressed",String(k===state.selected))}
- let track=state.tracks[state.selected],done=track.lessons.filter(l=>!l.review).length,due=A.dueIds(track).length;
- let route=add(host,"div",undefined,"lp-route");
- for(let j=-Math.min(done,1);j<2;j++){const n=done+j+1,row=add(route,"div",undefined,"lp-step");add(row,"span",j<0?"✓":String(n),j===0?"lp-dot lp-now":"lp-dot");let t=add(row,"div");add(t,"b",j<0?"已完成":j===0?(state.active?.track===state.selected?"继续第 "+n+" 关":"第 "+n+" 关 · 5 个新词"):"第 "+n+" 关");if(j===0)add(t,"small",due?"含到期复习词 · 听说读写":"听说读写 · 商务情景");else if(j>0)add(t,"small","完成当前关卡后解锁")}
- btn(host,state.active?.track===state.selected?"继续学习":"开始今日学习",()=>open(false),"lp-btn lp-primary lp-main-start");
- const tools=add(host,"div",undefined,"lp-tools");for(const [kind,label,icon,sub] of [["review","智能复习","↻",due+" 词待复习"],["speaking","跟读","♪",Object.keys(track.pronunciation||{}).length?Object.keys(track.pronunciation||{}).length+" 词待练":"发音练习"],["dialogue","情景对话","…","商务实战"]]){let b=btn(tools,"",()=>openQuick(kind),"lp-tool");add(b,"span",icon,"lp-tool-icon");add(b,"b",label);add(b,"small",sub)}
+ host.replaceChildren();let track=state.tracks[state.selected],done=track.lessons.filter(l=>!l.review).length,due=A.dueIds(track).length,phraseDue=A.dueIds(phraseState(track)).length,theme=themeFor(state.selected,done),active=state.active?.track===state.selected;
+ const top=add(host,"div",undefined,"lp-dashboard-top");
+ const badge=add(top,"div",undefined,"lp-brand-mark");add(badge,"span","B");add(badge,"b","商务英语");
+ const mini=add(top,"div",undefined,"lp-mini-stats");add(mini,"span","🔥 "+streak(state)+" 天");add(mini,"span","✦ "+xp(state)+" XP");
+ const switcher=add(host,"div",undefined,"lp-switch");for(let [k,label] of [["preliminary","BEC 初级"],["vantage","BEC 中级"]]){let b=btn(switcher,label,()=>{state.selected=k;save();renderHome()},"lp-toggle");b.setAttribute("aria-pressed",String(k===state.selected))}
+ const hero=add(host,"div",undefined,"lp-hero");const heroTop=add(hero,"div",undefined,"lp-hero-top");add(heroTop,"small","第 "+(done+1)+" 关");add(heroTop,"span",daily(state)+"/"+GOAL+" 今日目标");add(hero,"h2",theme);add(hero,"p","5 个新词 · 商务短语 · 听说互动");
+ const meter=add(hero,"div",undefined,"lp-hero-meter");let bar=add(meter,"i");bar.style.width=(Math.min(1,daily(state)/GOAL)*100)+"%";
+ btn(hero,active?"继续学习":"开始本关",()=>open(false),"lp-btn lp-hero-button");
+ const route=add(host,"div",undefined,"lp-map");const stops=[{icon:"◈",name:"词汇记忆",sub:"看词 · 听音 · 配对"},{icon:"≋",name:"短语搭配",sub:"选词 · 拼短语"},{icon:"●",name:"商务应用",sub:"跟读 · 情景对话"}];
+ for(const [i,item] of stops.entries()){const row=add(route,"div",undefined,"lp-map-stop");const n=add(row,"span",item.icon,"lp-map-medal "+(i===0?"lp-map-active":""));const desc=add(row,"div",undefined,"lp-map-label");add(desc,"b",item.name);add(desc,"small",item.sub); if(i===0)btn(row,"进入",()=>open(false),"lp-map-enter");else add(row,"span","›","lp-map-arrow")}
+ const nextUnit=add(host,"div",undefined,"lp-next-unit");add(nextUnit,"span","下一关");add(nextUnit,"b",themeFor(state.selected,done+1));add(nextUnit,"small","完成本关解锁");
+ const tools=add(host,"div",undefined,"lp-tools");for(const [kind,label,icon,sub] of [["review","复习","↻",due+phraseDue+" 项待练"],["phrases","短语","≋",Object.keys(phraseState(track).learned).length+" 已学"],["speaking","跟读","♪",Object.keys(track.pronunciation||{}).length?Object.keys(track.pronunciation||{}).length+" 词待练":"发音"],["dialogue","对话","…","商务实战"]]){let b=btn(tools,"",()=>openQuick(kind),"lp-tool");add(b,"span",icon,"lp-tool-icon");add(b,"b",label);add(b,"small",sub)}
  }
  async function loadPool(track){const mine=++ticket;try{const rows=track==="preliminary"?await preliminary():await middle();if(mine!==ticket)return null;const list=ordered(rows);pools[track]=list;return list}catch(_){return null}}
  async function open(review){
@@ -107,10 +150,10 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   pool=list;status.textContent="";
   if(state.active&&state.active.track!==track){status.textContent="另一个级别还有未完成的关卡。";btn(foot,"继续之前的关卡",()=>{state.selected=state.active.track;save();open(false)},"lp-btn lp-primary");return}
   if(state.active&&state.active.review!==review){status.textContent="先完成当前关卡，学习进度已保存。"}
-  if(!state.active){const s=lesson(pool,state.tracks[track],review);if(!s){status.textContent=review?"今天没有到期复习词。":"本级新词已全部完成，可使用智能复习。";return}s.track=track;state.active=s;} addAdvanced(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addMixed(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);save();renderQuestion();
+  if(!state.active){const s=lesson(pool,state.tracks[track],review);if(!s){status.textContent=review?"今天没有到期复习词。":"本级新词已全部完成，可使用智能复习。";return}s.track=track;state.active=s;} addAdvanced(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addMixed(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addPhrases(state.active,state.tracks[track],track,state.tracks[track].lessons.filter(l=>!l.review).length);save();renderQuestion();
  }
  async function openQuick(kind){
-  quickMode=true;const track=state.selected;if(!dialog.open)dialog.showModal();title.textContent=kind==="review"?"智能复习":kind==="speaking"?"语音跟读":"商务情景对话";status.textContent="正在准备练习…";body.replaceChildren();foot.replaceChildren();progress.value=0;
+  quickMode=true;const track=state.selected;if(!dialog.open)dialog.showModal();title.textContent=kind==="review"?"智能复习":kind==="speaking"?"语音跟读":kind==="phrases"?"短语训练":"商务情景对话";status.textContent="正在准备练习…";body.replaceChildren();foot.replaceChildren();progress.value=0;
   const list=await loadPool(track);if(!dialog.open||!quickMode||state.selected!==track)return;
   if(!list?.length){status.textContent="请先激活当前级别资料。";if(track==="vantage")btn(foot,"激活中级资料",()=>{dialog.close();activateMiddle?.()},"lp-btn lp-primary");return}
   pool=list;const t=state.tracks[track];
@@ -119,9 +162,9 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(state.quick&&(state.quick.kind!==kind||state.quick.track!==track)){state.quickSessions[state.quick.track+"/"+state.quick.kind]=state.quick;state.quick=null}
   if(!state.quick&&state.quickSessions[practiceKey]){state.quick=state.quickSessions[practiceKey];delete state.quickSessions[practiceKey];save()}
   if(!state.quick){
-   let s=kind==="review"?lesson(pool,t,true):{words:(()=>{const list=[...pool.filter(w=>t.learned[w.id]),...pool.filter(w=>!t.learned[w.id])],offset=t.lessons.filter(l=>l.kind==="speaking").length*3%list.length;return [...list.slice(offset),...list.slice(0,offset)].slice(0,3)})(),queue:[],index:0,review:true,newIds:[],correct:0,attempts:0,retries:0,feedback:null,missed:{},started:Date.now()};
+   let s=kind==="review"?(lesson(pool,t,true)||phraseSession()):kind==="phrases"?phraseSession():{words:(()=>{const list=[...pool.filter(w=>t.learned[w.id]),...pool.filter(w=>!t.learned[w.id])],offset=t.lessons.filter(l=>l.kind==="speaking").length*3%list.length;return [...list.slice(offset),...list.slice(0,offset)].slice(0,3)})(),queue:[],index:0,review:true,newIds:[],correct:0,attempts:0,retries:0,feedback:null,missed:{},started:Date.now()};
    if(!s){status.textContent="今天没有到期复习词，学习新词后会自动安排复习。";btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");return}
-   s.track=track;s.kind=kind;addAdvanced(s,track,t.lessons.filter(l=>l.kind==="dialogue").length,kind);if(kind==="speaking"&&s.words.length){const weak=Object.values(t.pronunciation||{}).sort((a,b)=>b.count-a.count).slice(0,3);s.queue.unshift(...weak.map(x=>({type:"speak",id:s.words[0].id,target:x.word,coach:true})))}state.quick=s;save()
+   s.track=track;s.kind=kind;addAdvanced(s,track,t.lessons.filter(l=>l.kind==="dialogue").length,kind);if(kind==="review"||kind==="phrases")addPhrases(s,t,track,t.lessons.filter(l=>!l.review).length,kind);if(!s.queue.length){status.textContent="今天没有到期复习内容。";btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");return;}if(kind==="speaking"&&s.words.length){const weak=Object.values(t.pronunciation||{}).sort((a,b)=>b.count-a.count).slice(0,3);s.queue.unshift(...weak.map(x=>({type:"speak",id:s.words[0].id,target:x.word,coach:true})))}state.quick=s;save()
   }
   renderQuestion();
  }
@@ -196,15 +239,37 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   btn(foot,"暂时跳过",()=>{s.feedback={skipped:true};save();renderQuestion()},"lp-btn");
  }
  function renderQuestion(){
-  micCleanup?.();micCleanup=null;stop?.();sequence=[];body.replaceChildren();foot.replaceChildren();status.textContent="";
-  const s=session();if(!s)return;const q=s.queue[s.index];progress.max=s.queue.length;progress.value=s.index;title.textContent=quickMode?(s.kind==="review"?"智能复习":s.kind==="speaking"?"语音跟读":"商务情景对话"):levelName()+" · 第 "+(state.tracks[s.track].lessons.filter(l=>!l.review).length+1)+" 关";
-  if(!q){const completedQuick=quickMode;const result=finish(state,completedQuick);save();renderHome();progress.value=progress.max;title.textContent="练习完成";add(body,"div","✓","lp-celebrate");add(body,"h2","完成得很好！");add(body,"p","获得 "+result.xp+" XP"+(result.newCount?" · "+result.newCount+" 个新词":""));add(body,"p","共作答 "+result.attempts+" 次"+(result.retries?"，错题已重练。":"。"));if(result.kind==="speaking"||result.kind==="dialogue")btn(foot,"继续练习",()=>openQuick(result.kind),"lp-btn lp-primary");else if(!completedQuick)btn(foot,"继续下一关",()=>open(false),"lp-btn lp-primary");else btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");btn(foot,"返回路线",()=>dialog.close());if(!completedQuick||result.kind==="review")for(const id of result.words){const w=s.words.find(x=>x.id===id);if(w)record?.(w)}return}
-  const w=s.words.find(x=>x.id===q.id)||{};if(!w.id&&q.type!=="dialogue"){status.textContent="该词条不存在";return}
+  micCleanup?.();micCleanup=null;stop?.();sequence=[];body.replaceChildren();foot.replaceChildren();body.scrollTop=0;status.textContent="";
+  const s=session();if(!s)return;const q=s.queue[s.index];progress.max=s.queue.length;progress.value=s.index;title.textContent=quickMode?(s.kind==="review"?"智能复习":s.kind==="speaking"?"语音跟读":s.kind==="phrases"?"短语训练":"商务情景对话"):levelName()+" · 第 "+(state.tracks[s.track].lessons.filter(l=>!l.review).length+1)+" 关";
+  if(!q){const completedQuick=quickMode;const result=finish(state,completedQuick);save();renderHome();progress.value=progress.max;title.textContent="练习完成";add(body,"div","✓","lp-celebrate");add(body,"h2","完成得很好！");add(body,"p","获得 "+result.xp+" XP"+(result.newCount?" · "+result.newCount+" 个新词":"")+(result.phraseCount?" · "+result.phraseCount+" 个短语":""));add(body,"p","共作答 "+result.attempts+" 次"+(result.retries?"，错题已重练。":"。"));if(["speaking","dialogue","phrases"].includes(result.kind))btn(foot,"继续练习",()=>openQuick(result.kind),"lp-btn lp-primary");else if(!completedQuick)btn(foot,"继续下一关",()=>open(false),"lp-btn lp-primary");else btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");btn(foot,"返回路线",()=>dialog.close());if(!completedQuick||result.kind==="review")for(const id of result.words){const w=s.words.find(x=>x.id===id);if(w)record?.(w)}return}
+  const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(!w.id&&q.type!=="dialogue"){status.textContent="该词条不存在";return}
   add(body,"p",(s.index+1)+" / "+s.queue.length+(q.retry?" · 错题再练":""),"lp-overline");
-  if(q.type==="learn"){add(body,"h2","认识这个词");add(body,"div",w.en,"lp-word");add(body,"p",w.zh,"lp-meaning");let audio=add(body,"div",undefined,"lp-play");btn(audio,"🔊 朗读",()=>play(w.en));btn(audio,"慢速",()=>play(w.en,true));if(w.example){add(body,"p",w.example[0],"lp-example");if(w.example[1])add(body,"p",w.example[1],"lp-muted");btn(body,"朗读例句",()=>play(w.example[0]))}btn(foot,"记住了，继续",next,"lp-btn lp-primary");return}
+  if(q.type==="learn"){add(body,"h2","认识新词");let card=add(body,"div",undefined,"lp-flashcard");add(card,"div",w.en,"lp-word");const info=lookupPron?.(w.en);if(info?.ipa)add(card,"p",info.ipa,"lp-ipa");add(card,"p",w.zh,"lp-meaning");let audio=add(body,"div",undefined,"lp-play");btn(audio,"🔊 朗读",()=>play(w.en));btn(audio,"慢速",()=>play(w.en,true));if(w.example){add(body,"p",w.example[0],"lp-example");if(w.example[1])add(body,"p",w.example[1],"lp-muted");btn(body,"朗读例句",()=>play(w.example[0]))}btn(foot,"记住了，继续",next,"lp-btn lp-primary");return}
   const t=state.tracks[s.track],seed=s.started+":"+s.index,feedback=s.feedback;
   const check=value=>{if(!String(value).trim()){status.textContent="请选择或输入答案。";return}answer(s,t,q,w,value);save();renderQuestion()};
   if(q.type==="speak"){speechQuestion(s,q,w);return}
+  if(q.type==="phraseLearn"){
+   add(body,"h2","记住这个搭配");const card=add(body,"div",undefined,"lp-flashcard lp-phrase-card");add(card,"small",q.phrase.theme,"lp-overline");add(card,"div",w.en,"lp-word");add(card,"p",w.zh,"lp-meaning");
+   let audio=add(card,"div",undefined,"lp-play");btn(audio,"🔊 听短语",()=>play(w.en));btn(audio,"慢速",()=>play(w.en,true));
+   const context=add(body,"div",undefined,"lp-context");add(context,"small","放进一句话","lp-overline");add(context,"p",w.example);btn(context,"🔊 听例句",()=>play(w.example));
+   btn(foot,"记住了",next,"lp-btn lp-primary");return
+  }
+  if(q.type==="phraseMeaning"){
+   add(body,"h2","这个短语是什么意思？");add(body,"div",w.en,"lp-word");btn(body,"🔊 听短语",()=>play(w.en));
+   const options=add(body,"div",undefined,"lp-options");const others=shuffled(allPhrases(s.track).filter(x=>x.id!==w.id),seed).slice(0,3).map(x=>x.zh);
+   for(const v of shuffled([w.zh,...others],seed+"pm")){const b=btn(options,v,()=>check(v),"lp-option");if(feedback){b.disabled=true;if(same(v,feedback.right))b.classList.add("lp-right");if(same(v,feedback.value)&&!feedback.ok)b.classList.add("lp-wrong")}}
+  }
+  if(q.type==="phraseBuild"||q.type==="phraseListen"||q.type==="wordBuild"){
+   const listening=q.type==="phraseListen",letters=q.type==="wordBuild";
+   add(body,"h2",listening?"听短语，拼出英文":letters?"拼出这个单词":"用词块组成短语");
+   if(!listening)add(body,"div",w.zh,"lp-meaning");
+   let audio=add(body,"div",undefined,"lp-play");btn(audio,"🔊 "+(listening?"听短语":"听发音"),()=>play(w.en),"lp-btn");btn(audio,"慢速",()=>play(w.en,true));
+   const parts=(letters?Array.from(w.en.toLowerCase()):w.en.split(/\s+/)).map((x,i)=>({x,i})),joiner=letters?"":" ";
+   const result=add(body,"div",undefined,"lp-tiles lp-selected"),tiles=add(body,"div",undefined,"lp-tiles lp-bank"+(letters?" lp-letters":""));
+   if(feedback){add(result,"p",feedback.value);if(q.phrase)add(body,"p",w.zh,"lp-muted")}
+   else {const extra=letters?[]:shuffled(["a","the","send","make","check","for","new","today"].filter(x=>!parts.some(p=>key(p.x)===x)),seed+"extra").slice(0,2).map((x,i)=>({x,i:parts.length+i}));
+   const available=shuffled([...parts,...extra],seed+"bank");const submit=btn(foot,"检查答案",()=>check(sequence.map(x=>x.x).join(joiner)),"lp-btn lp-primary");const draw=()=>{result.replaceChildren();tiles.replaceChildren();if(!sequence.length)add(result,"small",letters?"点击字母":"点击下方词块","lp-muted");for(const part of sequence)btn(result,part.x,()=>{sequence=sequence.filter(x=>x.i!==part.i);draw()},"lp-tile");for(const part of available){const b=btn(tiles,part.x,()=>{sequence.push(part);draw()},"lp-tile");b.disabled=sequence.some(x=>x.i===part.i);if(b.disabled)b.classList.add("lp-used")}submit.disabled=sequence.length===0};draw();}
+  }
   if(q.type==="pair"){
    add(body,"h2","中英词汇配对");add(body,"p","先选一侧，再选对应词。","lp-muted");
    q.done??=[];let selected=null;const grid=add(body,"div",undefined,"lp-pair-grid"),left=add(grid,"div"),right=add(grid,"div");
@@ -230,12 +295,12 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(q.type==="listen"){add(body,"h2","听发音，选出对应英文");let a=add(body,"div",undefined,"lp-play");btn(a,"🔊 点我播放",()=>play(w.en),"lp-btn lp-primary");btn(a,"慢速",()=>play(w.en,true));let options=add(body,"div",undefined,"lp-options");for(const v of distractors(w,pool,"listen",seed)){let b=btn(options,v,()=>check(v),"lp-option");if(feedback){b.disabled=true;if(same(v,feedback.right))b.classList.add("lp-right");if(same(v,feedback.value)&&!feedback.ok)b.classList.add("lp-wrong")}}}
   if(q.type==="spell"){add(body,"h2","根据中文和发音拼写");add(body,"p",w.zh,"lp-meaning");btn(body,"🔊 听发音",()=>play(w.en));let input=add(body,"input",undefined,"lp-input");input.type="text";input.placeholder="输入英文";input.autocapitalize="none";input.autocomplete="off";input.spellcheck=false;input.lang="en";input.value=feedback?.value||"";input.disabled=!!feedback;input.onkeydown=e=>{if(e.key==="Enter"&&!s.feedback)check(input.value)};if(!feedback)btn(foot,"检查答案",()=>check(input.value),"lp-btn lp-primary")}
   if(q.type==="sentence"){add(body,"h2","按顺序组成商务句子");add(body,"p",w.example[1],"lp-meaning");let result=add(body,"div",undefined,"lp-tiles lp-selected"),tiles=add(body,"div",undefined,"lp-tiles");const words=w.example[0].trim().split(/\s+/).map((x,i)=>({x,i}));if(feedback)add(result,"p",feedback.value);else {let available=shuffled(words,seed);const update=()=>{result.replaceChildren();tiles.replaceChildren();for(const part of sequence)btn(result,part.x,()=>{sequence=sequence.filter(x=>x.i!==part.i);update()},"lp-tile");for(const part of available)if(!sequence.some(x=>x.i===part.i))btn(tiles,part.x,()=>{sequence.push(part);update()},"lp-tile")};update();btn(foot,"检查句子",()=>check(sequence.map(x=>x.x).join(" ")),"lp-btn lp-primary")}}
-  if(feedback){add(body,"div",feedback.ok?"回答正确！":"再记一次： "+feedback.right,feedback.ok?"lp-feedback lp-right":"lp-feedback lp-wrong");if(!feedback.ok)add(body,"p","这道题稍后会再次出现。","lp-muted");btn(foot,"继续",next,"lp-btn lp-primary")}
+  if(feedback){const panel=add(foot,"div",undefined,feedback.ok?"lp-feedback lp-right lp-bottom-feedback":"lp-feedback lp-wrong lp-bottom-feedback");add(panel,"strong",feedback.ok?"✓ 答对了！":"再试一次");add(panel,"p",feedback.ok?(q.phrase?q.phrase.zh:q.type==="meaning"?w.en:w.zh||feedback.right):"正确答案："+feedback.right);if(!feedback.ok)add(panel,"small","稍后会再次练习。");btn(foot,"继续",next,"lp-btn lp-primary")}
  }
  function next(){const s=session();s.index++;s.feedback=null;save();renderQuestion()}
  dialog.querySelector("#lpClose").onclick=()=>dialog.close();dialog.addEventListener("close",()=>{micCleanup?.();micCleanup=null;stop?.();quickMode=false;renderHome();});
  renderHome();
  return {show:open,practice:openQuick,select:(track)=>{state.selected=track;save();renderHome();open(false)}};
 }
-global.BECLearningPath={mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed};
+global.BECLearningPath={mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor};
 })(typeof window!=="undefined"?window:globalThis);
