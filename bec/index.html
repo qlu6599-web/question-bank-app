@@ -15,15 +15,25 @@ main{max-width:1110px;margin:auto;padding:25px 18px 70px}.view{display:none}.vie
 
 <div class="nav"><nav id="navbar" aria-label="主要导航"><button data-tab="home" type="button" aria-controls="home" class="active" aria-current="page"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span class="nav-wide">学习首页</span><span class="nav-short">首页</span></button><button data-tab="learn" type="button" aria-controls="learn"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="14" height="16" rx="2"/><path d="M10 9h6m-6 4h6"/></svg><span class="nav-wide">今日背词</span><span class="nav-short">背词</span></button><button data-tab="review" type="button" aria-controls="review"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6m-3-6V6m0 6h6m3-4v5l3 2"/></svg><span class="nav-wide">复习巩固</span><span class="nav-short">复习</span></button><button data-tab="grammar" type="button" aria-controls="grammar"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></svg><span class="nav-wide">语法课堂</span><span class="nav-short">语法</span></button><button data-tab="library" type="button" aria-controls="library"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 6 6"/></svg><span class="nav-wide">词库查询</span><span class="nav-short">查词</span></button><button data-tab="mine" type="button" aria-controls="mine"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg><span class="nav-wide">我的学习</span><span class="nav-short">我的</span></button><button data-tab="becCoach" class="study-desktop-tab" type="button" aria-controls="becCoach">BEC 拆词拼句</button><button data-tab="degreeStudy" class="study-desktop-tab" type="button" aria-controls="degreeStudy">学位英语</button><a href="./library.html" style="display:inline-flex;align-items:center;text-decoration:none;flex-shrink:0;white-space:nowrap;padding:10px 14px;border-radius:10px;background:#eaf2ff;color:#1c568d;font-size:13px;font-weight:750">8大学习库 ↗</a></nav></div>
 <main>
-<section class="view active" id="home"><div class="hero"><div><div class="eyebrow">BEC PRELIMINARY</div><h1>先学会，再记牢。</h1><p class="home-intro">听发音、看讲解、练例句、自己打字。今天的单词可以无限重复，昨天与3天、7天的内容按实际学习记录复习。</p><div class="buttons home-actions"><button id="homeSprint" class="sprint-entry" type="button">开始闯关 · 一屏一题</button><button id="homeStart" class="primary">开始今天的学习</button><button id="homeWeak">练未掌握词</button><button id="homeReview" class="subtle">复习昨天</button></div></div><div class="herocount"><div class="home-deck-count"><b id="homeDeck">0</b><small>今日词单</small></div><div class="progress"><span id="homeProgress"></span></div><small id="homeStatus">尚未创建词单</small></div></div><div class="sectionhead"><h2>今日进度</h2><small id="dateLabel"></small></div><div class="grid home-stats"><div class="metric"><b id="countStudied">0</b><small>已练词</small></div><div class="metric"><b id="countWrong">0</b><small>错词</small></div><div class="metric"><b id="countDue">0</b><small>昨日待复习</small></div></div><details class="compact-details" data-mobile-collapse><summary>更多学习入口</summary><div class="compact-drawer-body"><div class="grid"><button class="quick panel" id="quickLearn">📘<b>1. 理解单词</b><span>中文解释、常用搭配、可听读的例句</span></button><button class="quick panel" id="quickType">⌨️<b>2. 听写打字</b><span>听英文再输入，答错重打</span></button><button class="quick panel" id="quickReview">🔁<b>3. 反复记忆</b><span>当天无限次练、昨天与间隔复习</span></button></div><a class="resource-shortcut" href="./library.html">打开 8 大学习库</a></div></details><details class="compact-details" data-mobile-collapse><summary>使用帮助和词库来源</summary><div class="compact-drawer-body"><div class="note"><b>首次用手机学习？</b> 在 iPhone Safari 打开本页，点“分享 → 添加到主屏幕”。学习进度保存在当前浏览器；换设备可到“我的学习”导出、导入备份。</div><div class="note">当前词库共 <b data-total-words>5,293</b> 条。<span id="supplementSummary"></span><br><span id="pdfCoverageSummary"></span><br>原有词库收录 5,293 条。已对照用户上传的剑桥©UCLES 2006词表：主词表2,806个词目，精确匹配2,729项、拼写/词形变体匹配22项，补入缺失55项；附录1明确列出的37个示例词汇中，另补入16项；附录2的20个词缀独立保存。此前补入的部分 BEC 词释义和音标待完善；该PDF不是经核验的2027最新版，且原文说明词表并不穷尽考试词汇。</div></div></details></section>
+<section class="view active" id="home"><details class="panel" id="myBec"><summary style="cursor:pointer;font-weight:700">我的 BEC 资料 · <span id="packTitle">导入学习包</span></summary>
+<p class="helper">选择个人学习包（JSON），仅保存在本浏览器。原有词单与学习进度保留。</p>
+<input type="file" id="packFile" accept=".json,application/json" style="max-width:100%"><p id="packMsg" role="status"></p>
+<div id="packBody" hidden>
+<p class="helper">在每日学习和词库的来源菜单里可选剑桥词表、口语词汇、商务话题。复习句来自原稿，可能有语病。</p>
+<select id="packMode" aria-label="练习类型"><option value="phrases">常用语 · 跟读练习</option><option value="review">词汇复习 · 英文听写</option><option value="scans">常用语 · 扫描原页</option></select>
+<p id="packCount" class="helper"></p><img id="packPage" style="max-width:100%" alt="常用语原页" hidden>
+<div id="packPractice"><p id="packEn" lang="en" style="font-size:1.2rem;line-height:1.55"></p><p id="packZh"></p>
+<div class="buttons"><button id="packSay">朗读</button><button id="packSlow">慢速</button><button id="packHide">隐藏英文</button></div>
+<input id="packAnswer" lang="en" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="听写后点核对" style="width:100%;margin:10px 0"><button id="packCheck">核对</button> <span role="status" id="packResult"></span></div>
+<div class="buttons"><button id="packBack">上一条</button><button class="primary" id="packNext">下一条</button></div></div></details><div class="hero"><div><div class="eyebrow">BEC PRELIMINARY</div><h1>先学会，再记牢。</h1><p class="home-intro">听发音、看讲解、练例句、自己打字。今天的单词可以无限重复，昨天与3天、7天的内容按实际学习记录复习。</p><div class="buttons home-actions"><button id="homeSprint" class="sprint-entry" type="button">开始闯关 · 一屏一题</button><button id="homeStart" class="primary">开始今天的学习</button><button id="homeWeak">练未掌握词</button><button id="homeReview" class="subtle">复习昨天</button></div></div><div class="herocount"><div class="home-deck-count"><b id="homeDeck">0</b><small>今日词单</small></div><div class="progress"><span id="homeProgress"></span></div><small id="homeStatus">尚未创建词单</small></div></div><div class="sectionhead"><h2>今日进度</h2><small id="dateLabel"></small></div><div class="grid home-stats"><div class="metric"><b id="countStudied">0</b><small>已练词</small></div><div class="metric"><b id="countWrong">0</b><small>错词</small></div><div class="metric"><b id="countDue">0</b><small>昨日待复习</small></div></div><details class="compact-details" data-mobile-collapse><summary>更多学习入口</summary><div class="compact-drawer-body"><div class="grid"><button class="quick panel" id="quickLearn">📘<b>1. 理解单词</b><span>中文解释、常用搭配、可听读的例句</span></button><button class="quick panel" id="quickType">⌨️<b>2. 听写打字</b><span>听英文再输入，答错重打</span></button><button class="quick panel" id="quickReview">🔁<b>3. 反复记忆</b><span>当天无限次练、昨天与间隔复习</span></button></div><a class="resource-shortcut" href="./library.html">打开 8 大学习库</a></div></details><details class="compact-details" data-mobile-collapse><summary>使用帮助和词库来源</summary><div class="compact-drawer-body"><div class="note"><b>首次用手机学习？</b> 在 iPhone Safari 打开本页，点“分享 → 添加到主屏幕”。学习进度保存在当前浏览器；换设备可到“我的学习”导出、导入备份。</div><div class="note">当前词库共 <b data-total-words>5,293</b> 条。<span id="supplementSummary"></span><br><span id="pdfCoverageSummary"></span><br>原有词库收录 5,293 条。已对照用户上传的剑桥©UCLES 2006词表：主词表2,806个词目，精确匹配2,729项、拼写/词形变体匹配22项，补入缺失55项；附录1明确列出的37个示例词汇中，另补入16项；附录2的20个词缀独立保存。此前补入的部分 BEC 词释义和音标待完善；该PDF不是经核验的2027最新版，且原文说明词表并不穷尽考试词汇。</div></div></details></section>
 <section class="view" id="learn"><div class="sectionhead"><h2>今日背词</h2><small id="deckHeader">理解 → 听读 → 默写 → 巩固</small></div><button type="button" id="learnSprint" class="sprint-entry">一屏一题</button><div class="translation-launchers" role="group" aria-label="翻译和造句">
  <button type="button" class="translation-entry" id="wordTranslation"><b>词汇双向翻译</b><span>英文 ⇄ 中文</span></button>
  <button type="button" class="translation-entry" id="sentenceTranslation"><b>句子双向翻译</b><span>自己输入完整句</span></button>
  <button type="button" class="translation-entry" id="guidedTranslation"><b>引导造句</b><span>先拼句，再学为什么</span></button>
-</div><div id="practiceModeChooser" class="practice-mode-chooser" role="group" aria-label="选择练习方式"><span class="practice-current">背词听写</span><button type="button" id="startMeaningChoice">选词义</button><button type="button" id="startTranslateSentence">拼译句子</button><button type="button" id="startFillSentence">选词填空</button></div><section id="meaningChoicePanel" class="meaning-quiz" data-extra-practice aria-label="选中文释义" hidden></section><div class="side learn-side"><div id="learnCard" class="panel"><div class="row between"><span class="chip" id="phase">准备学习</span><small id="position"></small></div><div class="progress"><span id="learnBar"></span></div><div id="learningArea" class="empty">点击「开始 / 继续」，开始今日学习。</div></div><aside class="panel learn-guide"><h2>学习顺序</h2><p>① 先看解释和例句</p><p>② 听英语标准发音</p><p>③ 遮住英文自己拼写</p><p>④ 核对、跟读、答错再练</p><div class="line"></div><p class="helper">没完成可以刷新后继续。答错的词不会丢失，能只练错词。</p></aside></div><details id="learnSettings" class="compact-details" data-mobile-collapse><summary>词单设置与重练</summary><div class="compact-drawer-body"><div class="row learn-form"><label for="dailyGoal">每天新词</label><select id="dailyGoal"><option>10</option><option selected>15</option><option>20</option><option>30</option><option>40</option><option>50</option></select><label for="wordSource">词库</label><select id="wordSource"><option value="starter">零基础优先</option><option value="official">剑桥 2006 版及附录</option><option value="core" disabled>150 条核心商务词</option><option value="pet">PET 2023 补充词汇</option><option value="pet-new">PET 2023 新增词</option><option value="business">商务英语补充</option><optgroup label="四份 PDF 补充"><option value="pet_intro" disabled>PET 考试介绍</option><option value="pet_text" disabled>PET 2023 PDF 正文补充</option><option value="bec_text" disabled>BEC 官方 PDF 正文补充</option><option value="core_pdf" disabled>BEC 核心 PDF 补充</option><option value="bec_scenes" disabled>BEC 场景词汇（新东方）</option><option value="bec_az" disabled>BEC 通关词汇 A–Z（新东方）</option></optgroup><option value="all">全部词汇</option></select></div></div><div class="buttons"><button class="primary" id="startWords">开始 / 继续</button><button id="repeatAll">再练今天全部</button><button id="repeatMistakes">只练今天错词</button><button id="newWords">换一组新词</button></div><div id="deckSummary" class="note">今天的词单创建后就固定，不会自动换词。可不限次数重复。</div></div></details></section>
+</div><div id="practiceModeChooser" class="practice-mode-chooser" role="group" aria-label="选择练习方式"><span class="practice-current">背词听写</span><button type="button" id="startMeaningChoice">选词义</button><button type="button" id="startTranslateSentence">拼译句子</button><button type="button" id="startFillSentence">选词填空</button></div><section id="meaningChoicePanel" class="meaning-quiz" data-extra-practice aria-label="选中文释义" hidden></section><div class="side learn-side"><div id="learnCard" class="panel"><div class="row between"><span class="chip" id="phase">准备学习</span><small id="position"></small></div><div class="progress"><span id="learnBar"></span></div><div id="learningArea" class="empty">点击「开始 / 继续」，开始今日学习。</div></div><aside class="panel learn-guide"><h2>学习顺序</h2><p>① 先看解释和例句</p><p>② 听英语标准发音</p><p>③ 遮住英文自己拼写</p><p>④ 核对、跟读、答错再练</p><div class="line"></div><p class="helper">没完成可以刷新后继续。答错的词不会丢失，能只练错词。</p></aside></div><details id="learnSettings" class="compact-details" data-mobile-collapse><summary>词单设置与重练</summary><div class="compact-drawer-body"><div class="row learn-form"><label for="dailyGoal">每天新词</label><select id="dailyGoal"><option>10</option><option selected>15</option><option>20</option><option>30</option><option>40</option><option>50</option></select><label for="wordSource">词库</label><select id="wordSource"><option value="starter">零基础优先</option><option value="official">剑桥 2006 版及附录</option><option value="core" disabled>150 条核心商务词</option><option value="pet">PET 2023 补充词汇</option><option value="pet-new">PET 2023 新增词</option><option value="business">商务英语补充</option><optgroup label="四份 PDF 补充"><option value="pet_intro" disabled>PET 考试介绍</option><option value="pet_text" disabled>PET 2023 PDF 正文补充</option><option value="bec_text" disabled>BEC 官方 PDF 正文补充</option><option value="core_pdf" disabled>BEC 核心 PDF 补充</option><option value="bec_scenes" disabled>BEC 场景词汇（新东方）</option><option value="my_cam" disabled>剑桥初级词表</option><option value="my_oral" disabled>口语词汇详解</option><option value="my_topic" disabled>商务话题词汇</option><option value="bec_az" disabled>BEC 通关词汇 A–Z（新东方）</option></optgroup><option value="all">全部词汇</option></select></div></div><div class="buttons"><button class="primary" id="startWords">开始 / 继续</button><button id="repeatAll">再练今天全部</button><button id="repeatMistakes">只练今天错词</button><button id="newWords">换一组新词</button></div><div id="deckSummary" class="note">今天的词单创建后就固定，不会自动换词。可不限次数重复。</div></div></details></section>
 <section class="view" id="review"><div class="sectionhead"><h2>复习巩固</h2><small>今日·昨日·间隔记忆</small></div><div class="panel"><details id="reviewSettings" class="compact-details" data-mobile-collapse><summary>复习范围：<span id="reviewName">昨天</span></summary><div class="compact-drawer-body"><div class="buttons" id="reviewModes"><button data-review="yesterday" class="primary">昨天</button><button data-review="three">3天前</button><button data-review="seven">7天前</button><button data-review="today">今天全部</button><button data-review="wrong">今日错词</button><button data-review="unfamiliar">未掌握词</button><button data-review="sentences">今日例句</button><button data-review="custom">自建词句</button></div></div></details><button id="weakSprint" class="sprint-entry" type="button" hidden>闯关练未掌握词</button><p id="reviewInfo" class="helper">从真实学习记录出题，不随机充当昨天的内容。</p><button id="startReview" class="primary">开始听写</button></div><div class="panel"><div class="row between"><h2>听写练习</h2><small id="reviewPosition"></small></div><div id="reviewArea" class="empty">请选择上方的复习方式。</div></div></section>
 <section class="view" id="grammar"><div class="sectionhead"><h2>零基础语法 · 16课</h2><small>规则、例句、听读、填空、整句输入</small></div><div class="grammargrid"><details id="grammarSettings" class="compact-details" data-mobile-collapse><summary>选择语法课</summary><div class="compact-drawer-body"><div id="lessonList" class="lessons"></div></div></details><div class="panel" id="lessonBody"></div></div></section>
-<section class="view" id="library"><div class="sectionhead"><h2>词库查询</h2><small><span data-total-words>5,293</span> 条词库</small></div><div class="panel"><div class="search"><input id="search" type="search" aria-label="搜索英文或中文" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="查英文、中文或例句，如 invoice / 合同"><select id="wordFilter" aria-label="筛选词库"><option value="all">全部</option><option value="official">剑桥 2006 版及附录</option><option value="core" disabled>150 条核心商务词</option><option value="pet">PET 2023 补充词汇</option><option value="pet-new">PET 2023 新增词</option><option value="business">商务英语补充</option><optgroup label="四份 PDF 补充"><option value="pet_intro" disabled>PET 考试介绍</option><option value="pet_text" disabled>PET 2023 PDF 正文补充</option><option value="bec_text" disabled>BEC 官方 PDF 正文补充</option><option value="core_pdf" disabled>BEC 核心 PDF 补充</option><option value="bec_scenes" disabled>BEC 场景词汇（新东方）</option><option value="bec_az" disabled>BEC 通关词汇 A–Z（新东方）</option></optgroup><option value="saved">已收藏</option><option value="mastered">已掌握</option><option value="unfamiliar">未掌握</option></select></div><p id="searchCount" class="helper"></p><div class="panel" id="wordDetail" hidden><div class="empty">点击词条查看中文解释、发音、用法和例句。</div></div><div id="searchResults"></div><div class="buttons"><button id="moreResults">加载更多</button></div></div></section>
+<section class="view" id="library"><div class="sectionhead"><h2>词库查询</h2><small><span data-total-words>5,293</span> 条词库</small></div><div class="panel"><div class="search"><input id="search" type="search" aria-label="搜索英文或中文" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="查英文、中文或例句，如 invoice / 合同"><select id="wordFilter" aria-label="筛选词库"><option value="all">全部</option><option value="official">剑桥 2006 版及附录</option><option value="core" disabled>150 条核心商务词</option><option value="pet">PET 2023 补充词汇</option><option value="pet-new">PET 2023 新增词</option><option value="business">商务英语补充</option><optgroup label="四份 PDF 补充"><option value="pet_intro" disabled>PET 考试介绍</option><option value="pet_text" disabled>PET 2023 PDF 正文补充</option><option value="bec_text" disabled>BEC 官方 PDF 正文补充</option><option value="core_pdf" disabled>BEC 核心 PDF 补充</option><option value="bec_scenes" disabled>BEC 场景词汇（新东方）</option><option value="my_cam" disabled>剑桥初级词表</option><option value="my_oral" disabled>口语词汇详解</option><option value="my_topic" disabled>商务话题词汇</option><option value="bec_az" disabled>BEC 通关词汇 A–Z（新东方）</option></optgroup><option value="saved">已收藏</option><option value="mastered">已掌握</option><option value="unfamiliar">未掌握</option></select></div><p id="searchCount" class="helper"></p><div class="panel" id="wordDetail" hidden><div class="empty">点击词条查看中文解释、发音、用法和例句。</div></div><div id="searchResults"></div><div class="buttons"><button id="moreResults">加载更多</button></div></div></section>
 <section class="view" id="mine"><div class="sectionhead"><h2>我的学习</h2></div><div class="grid"><div class="metric"><b id="knownCount">0</b><small>已掌握</small></div><div class="metric"><b id="unknownCount">0</b><small>未掌握</small></div><div class="metric"><b id="lessonCount">0</b><small>语法课练习完成</small></div><div class="metric"><b id="customCount">0</b><small>自建词句</small></div></div><div class="panel"><h2>自己添加英语单词或句子</h2><div class="row"><select id="customType"><option value="word">单词/短语</option><option value="sentence">句子</option></select><input id="customEnglish" style="flex:1;min-width:180px" placeholder="英文，如 Please send the invoice."></div><div class="buttons"><input id="customChinese" style="flex:1;min-width:180px" placeholder="中文解释"><button id="customSave" class="primary">保存</button><button id="customListen">▶ 听读</button></div><div id="customList"></div></div><details class="compact-details" data-mobile-collapse><summary>学习记录备份</summary><div class="compact-drawer-body"><p class="helper">学习进度在当前浏览器本地保存，电脑和手机不会自动同步。请导出备份以免清理浏览器后丢失。</p><div class="buttons"><button class="primary" id="exportBackup">导出完整备份</button><label style="border:1px solid #cedbea;padding:11px;border-radius:10px;cursor:pointer"><input type="file" id="importBackup" accept=".json" style="display:none">导入V12备份</label></div></div></details><div class="note warn">从旧版升级会尝试读取原来的今日词单、掌握记录和练习日志；不会删除旧版的浏览器存储。</div></section>
 
 <section class="view study-in-page degree" id="becCoach" aria-label="BEC 拆词拼句"></section>
@@ -1278,7 +1288,32 @@ const V11_LESSONS=[
 const WORDS=CONTENT.seed,GRAMMAR=CONTENT.grammar,INDEX=new Map(WORDS.map(w=>[w.w.toLowerCase(),w]));
 const SUPPLEMENT=typeof BEC_SUPPLEMENT==="object"?BEC_SUPPLEMENT:null;
 const SUPP_LABELS={pet:"PET 2023 补充",business:"商务英语补充"};
+const packKey='bec-private-1';
+function validatePack(p){
+ if(p?.format!=='bec-local-1')throw Error('格式不符');
+ const str=x=>typeof x==='string'&&x.length<3000;
+ for(const k of ['cam','oral','topic'])if(!Array.isArray(p[k])||!p[k].length||!p[k].every(r=>str(r.term)&&r.term.trim()&&str(r.zh)&&Number.isInteger(r.page)&&(!r.topics||Array.isArray(r.topics)&&r.topics.every(str))&&(!r.examples||Array.isArray(r.examples)&&r.examples.every(e=>Array.isArray(e)&&e.every(str)))))throw Error('词条格式有误');
+ for(const k of ['review','phrases'])if(!Array.isArray(p[k])||!p[k].length||!p[k].every(e=>Array.isArray(e)&&str(e[0])&&Number.isInteger(e.at(-1))&&(k==='review'||str(e[1]))))throw Error('句子格式有误');
+ return p;
+}
+const myPack=(()=>{try{return validatePack(JSON.parse(localStorage.getItem(packKey)))}catch{return null}})();
+function useScans(key,data){
+ return new Promise((resolve,reject)=>{
+ const db=indexedDB.open('bec-private-pages',1);
+ db.onupgradeneeded=()=>db.result.createObjectStore('pages');
+ db.onerror=()=>reject(db.error);
+ db.onsuccess=()=>{
+ const tx=db.result.transaction('pages',data?'readwrite':'readonly'),table=tx.objectStore('pages');
+ const req=data?table.put(data,key):table.get(key);
+ tx.oncomplete=()=>{db.result.close();resolve(req.result)};
+ tx.onabort=()=>{db.result.close();reject(tx.error)};
+ };
+ });
+}
 const PDF_GROUPS=Object.freeze({
+ my_cam:{label:"剑桥初级词表",short:"剑桥初级"},
+ my_oral:{label:"口语词汇详解",short:"口语词汇"},
+ my_topic:{label:"商务话题词汇",short:"商务话题"},
  pet_intro:{label:"PET 考试介绍",short:"PET 考试介绍"},
  pet_text:{label:"PET 2023 PDF 正文补充",short:"PET 正文"},
  bec_text:{label:"BEC 官方 PDF 正文补充",short:"BEC 正文"},
@@ -1315,7 +1350,7 @@ const wordKey=v=>String(v??"").replace(/º([CFcf])/g,"°$1").normalize("NFKC").t
 function applyPdfCoverage(){
  const keys=new Map(WORDS.map(w=>[wordKey(w.w),w]));
  for(const group of Object.keys(PDF_GROUPS)){
-  const records=pdfCoverage?.[group];
+  const records=group.startsWith("my_")?myPack?.[group.slice(3)]:pdfCoverage?.[group];
   if(!Array.isArray(records))continue;
   const cards=new Set();
   let entries=0, unresolved=0;
@@ -1344,7 +1379,7 @@ const examplesFor=w=>{
  for(const [en,zh] of w.supplements?.business?.examples||[])add(en,zh,"商务补充 · 自编");
  for(const [group,rows] of Object.entries(w.pdfSources||{})){
   for(const row of rows)for(const example of row.examples||[]){
-   if(Array.isArray(example))add(example[0],example[1],PDF_GROUPS[group].short+" · 练习例句");
+   if(Array.isArray(example))add(example[0],example[1],PDF_GROUPS[group].short+(group.startsWith("my_")?" · 资料例句":" · 练习例句"));
   }
  }
  return items;
@@ -1471,7 +1506,7 @@ function explain(w,compactCard=false,controls=""){
  (preview?vocabExample(preview,true):"")+controls+
  '<details class="compact-details word-details"'+((!compactCard||!compactViewport())?" open":"")+'><summary>用法、来源和例句</summary><div class="compact-drawer-body">'+
  (variants.length?'<p class="helper">BEC 词表写法：'+esc(variants.join(" / "))+'</p>':'')+
- (alternates.length?'<p class="helper">其他写法：'+esc(alternates.join(" / "))+'</p>':'')+businessMeaning+pdfMeanings+
+ (alternates.length?'<p class="helper">其他写法：'+esc(alternates.join(" / "))+'</p>':'')+businessMeaning+pdfMeanings+pdfRows(w).filter(r=>r.definition).map(r=>'<p lang="en" class="helper">'+esc(r.definition)+'</p>').join("")+
  '<div class="explain"><b>怎么用？</b><p>'+esc(note)+'</p>'+(u?'<div><b>常见搭配：</b>'+esc(u.how)+'</div><small>'+esc(u.tip)+'</small>':'')+'</div>'+
  (remaining.length?'<h3>更多搭配与例句</h3>'+remaining.map(e=>vocabExample(e)).join(""):!preview?'<p class="helper">暂无已校对的搭配或例句。</p>':"")+
  (preview?.tag?'<p class="helper">首条例句或搭配来源：'+esc(preview.tag)+'</p>':"")+'</div></details>';
@@ -1669,4 +1704,45 @@ fetch("./core-vocabulary-150.json?v=20261120").then(r=>{if(!r.ok)throw Error(r.s
   });
  }else for(const button of Object.values(launchers).flat())button.onclick=()=>toast("翻译练习暂未加载，请刷新后再试");
 }
-</script></body></html>
+</script><script>(()=>{
+const el=k=>document.getElementById('pack'+k);
+el('File').onchange=async e=>{
+const f=e.target.files[0];if(!f)return;
+try{
+if(f.size>15000000)throw Error();
+const p=validatePack(JSON.parse(await f.text()));
+if(!Array.isArray(p.scans)||!p.scans.length||!p.scans.every(x=>typeof x==='string'&&/^iVBOR[\w+/=]+$/.test(x)))throw Error();
+el('Msg').textContent='正在保存到本机…';
+p.scanKey='current';p.pages=p.scans.length;
+await useScans(p.scanKey,p.scans);delete p.scans;
+localStorage.setItem(packKey,JSON.stringify(p));sessionStorage.setItem(packKey,'yes');location.reload();
+}catch{el('Msg').textContent='导入失败，请确认选择了完整的 JSON 学习包，并允许浏览器保存数据。';e.target.value=''}
+};
+if(!myPack)return;
+if(sessionStorage.getItem(packKey)){document.getElementById('myBec').open=true;sessionStorage.removeItem(packKey)}
+el('Body').hidden=false;
+el('Title').textContent=new Set([...myPack.cam,...myPack.oral,...myPack.topic].map(r=>wordKey(r.term))).size+' 个词和短语';
+let mode,idx,n,hidden=false,pages;
+function show(step=0){
+ mode=el('Mode').value;const scan=mode==='scans',key=packKey+mode;
+ n=scan?myPack.pages:myPack[mode].length;
+ idx=((Number(localStorage.getItem(key))||0)+step+n)%n;localStorage.setItem(key,idx);
+ el('Practice').hidden=scan;el('Page').hidden=!scan;
+ el('Count').textContent=(idx+1)+' / '+n+(scan?' · 原件第 82 句后跳到第 301 句':' · 来源第 '+myPack[mode][idx].at(-1)+' 页');
+ if(scan){
+ if(pages)el('Page').src='data:image/png;base64,'+pages[idx];
+ else useScans(myPack.scanKey).then(x=>{if(!x)throw Error();pages=x;if(mode==='scans')show()}).catch(()=>el('Msg').textContent='原页未找到，请重新导入。');
+ return;
+ }
+ const row=myPack[mode][idx];
+ el('En').textContent=row[0];el('En').hidden=hidden;
+ el('Zh').textContent=mode==='phrases'?row[1]:'';
+ el('Answer').value='';el('Result').textContent='';
+}
+el('Mode').onchange=()=>show();el('Back').onclick=()=>show(-1);el('Next').onclick=()=>show(1);
+el('Say').onclick=()=>speak(el('En').textContent);el('Slow').onclick=()=>speak(el('En').textContent,true);
+el('Hide').onclick=()=>{hidden=!hidden;el('En').hidden=hidden;el('Hide').textContent=hidden?'显示英文':'隐藏英文'};
+const normal=x=>x.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+el('Check').onclick=()=>{el('Result').textContent=normal(el('Answer').value)===normal(el('En').textContent)?'正确！':'再听一次，或对照英文检查。'};
+show();
+})();</script></body></html>
