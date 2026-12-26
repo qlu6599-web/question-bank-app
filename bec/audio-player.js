@@ -43,8 +43,12 @@
    const bundled=validClip(typeof raw==="string"?"data:audio/mpeg;base64,"+raw:null);
    const served=validClip(typeof row==="string"?row:row?.src);
    const out=[];
+   const context=browser.BEC_CONTEXT_AUDIO;
+   const contextRaw=context&&Object.prototype.hasOwnProperty.call(context,key)?context[key]:null;
+   const contextClip=validClip(typeof contextRaw==="string"?"data:audio/mpeg;base64,"+contextRaw:null);
+   if(contextClip)out.push({slot:"context",src:contextClip});
    // A bundled clip starts on the trusted tap without a network request.
-   if(bundled)out.push({slot:"bundle",src:bundled});
+   if(bundled&&bundled!==contextClip)out.push({slot:"bundle",src:bundled});
    if(served&&served!==bundled)out.push({slot:"manifest",src:served});
    return out;
   }
@@ -92,7 +96,8 @@
    const token=++serial,rate=options?.preferVoice?(slow ? 0.78 : 0.94):slow?0.65:Math.min(1.5,Math.max(0.5,Number(speed)||0.82));
    const report=(status,detail={})=>{if(token===serial){try{options?.onStatus?.(status,detail)}catch(_){}}};
    clearWatchdog();clearMedia();stopNative();
-   const key=keyFor(text), supplied=options?.media;
+   const requestedKey=options?.clipKey;
+   const key=typeof requestedKey==="string"&&requestedKey.startsWith("bec-slow:")&&browser.BEC_CONTEXT_AUDIO?.[requestedKey]?requestedKey:keyFor(text), supplied=options?.media;
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
    const clips=callerMedia||browser.Audio?clipsFor(key):[];
    let triedOffline=false,triedNative=false;

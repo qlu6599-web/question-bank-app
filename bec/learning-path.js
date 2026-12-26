@@ -281,6 +281,17 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  function play(text,slow=false,chips=[],control=null,backup=false){
   stopReading();const id=playId,parts=slow?partsOf(text):[G?.clean(text)||text];if(!parts.length)parts.push(text);
   if(control){const old=control.textContent;control.textContent="■ 停止";control.dataset.playing="1";resetPlayer=()=>{control.textContent=old;delete control.dataset.playing}}
+  // A single prerecorded clip with gaps avoids delayed autoplay restrictions on iPhone.
+  const slowKey="bec-slow:"+key(G?.clean(text)||text);
+  if(slow&&parts.length>1&&global.BEC_CONTEXT_AUDIO?.[slowKey]){
+   status.textContent="逐词慢读 · 每词停顿";
+   speak(G?.clean(text)||text,false,{clipKey:slowKey,preferVoice:false,onStatus:v=>{
+    if(id!==playId)return;
+    if(v==="playing")status.textContent="逐词慢读 · 每词停顿";
+    if(v==="ended"||v==="failed"){stopReading();if(v==="failed")status.textContent="未能播放，请再点一次喇叭。"}
+   }});
+   return;
+  }
   function step(i){
    if(id!==playId)return;
    status.textContent=slow?"慢读 "+(i+1)+" / "+parts.length:"正在朗读…";
