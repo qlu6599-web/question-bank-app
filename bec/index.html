@@ -18,9 +18,9 @@ main{max-width:1110px;margin:auto;padding:25px 18px 70px}.view{display:none}.vie
 <section class="view active" id="home"><div id="levels"><style>
 #levels{margin:0 0 14px}#levels .levelrow{display:flex;gap:6px;background:#e4edf5;padding:5px;border-radius:17px;align-items:center}#levels .levelrow>*{flex:1;text-align:center;padding:11px 3px;font-size:15px;font-weight:700;border-radius:13px}#levels .levelrow b{background:white;box-shadow:0 2px 6px #19345312}#levels .levelrow button{background:none;color:#086453;border:none}#levels details{background:white;border:1px solid #dce6ed;border-radius:15px;margin-top:10px;padding:15px}#levels summary{cursor:pointer;font-size:15px;font-weight:700}#levels ol{padding-left:24px}#levels li{padding:6px 0;line-height:1.65}#levels li::marker{color:#3876a7;font-weight:bold}#levels li b{display:block}
 </style><div class="levelrow"><b>初级 · Preliminary</b><button id="openVantage">中级 · Vantage →</button></div>
-<details><summary>初级 · 十招记词</summary><p class="helper">用一份报价单练习今天的词。每次选一招，做完再换。</p><ol><li><b>Connect · 串起来</b>按业务顺序串起 quote 报价、order 订单、invoice 发票、payment 付款。</li><li><b>Write · 写一句</b>用 invoice 造句。Please send me the invoice. 请把发票发给我。</li><li><b>Draw · 画出来</b>画一个信封和回形针，旁边写 attachment（附件）。</li><li><b>Act · 演一遍</b>想象你正在递交合同，边做动作边说 Please sign here. 请在这里签字。</li><li><b>Create · 做词卡</b>正面写 payment，背面写“付款”和 payment terms（付款条件）。每周加新卡，也翻旧卡。</li><li><b>Associate · 用颜色联想</b>把已付款 paid 标绿，逾期 overdue 标红。看到颜色先试着说英文。</li><li><b>Listen · 听相近的声音</b>对比 pay 和 payment。先听共同的 pay，再听后面的音节。</li><li><b>Choose · 选常用词</b>从今天的工作中挑三个你会用到的词，比如报价、税率和续约。</li><li><b>Limit · 限定数量</b>每天先学 10～15 个新词。昨天的词还不熟，就先复习。</li><li><b>Observe · 回到原文找词</b>读邮件时圈出学过的词，看看 due 在 Payment is due on Friday. 里怎样表示付款到期。</li></ol><small>根据《10招速增你的BEC词汇量》整理，示例为商务场景练习。</small></details></div><details class="panel" id="myBec"><summary style="cursor:pointer;font-weight:700">我的 BEC 资料 · 初级  <span id="packTitle">导入学习包</span></summary>
+<details><summary>初级 · 十招记词</summary><p class="helper">用一份报价单练习今天的词。每次选一招，做完再换。</p><ol><li><b>Connect · 串起来</b>按业务顺序串起 quote 报价、order 订单、invoice 发票、payment 付款。</li><li><b>Write · 写一句</b>用 invoice 造句。Please send me the invoice. 请把发票发给我。</li><li><b>Draw · 画出来</b>画一个信封和回形针，旁边写 attachment（附件）。</li><li><b>Act · 演一遍</b>想象你正在递交合同，边做动作边说 Please sign here. 请在这里签字。</li><li><b>Create · 做词卡</b>正面写 payment，背面写“付款”和 payment terms（付款条件）。每周加新卡，也翻旧卡。</li><li><b>Associate · 用颜色联想</b>把已付款 paid 标绿，逾期 overdue 标红。看到颜色先试着说英文。</li><li><b>Listen · 听相近的声音</b>对比 pay 和 payment。先听共同的 pay，再听后面的音节。</li><li><b>Choose · 选常用词</b>从今天的工作中挑三个你会用到的词，比如报价、税率和续约。</li><li><b>Limit · 限定数量</b>每天先学 10～15 个新词。昨天的词还不熟，就先复习。</li><li><b>Observe · 回到原文找词</b>读邮件时圈出学过的词，看看 due 在 Payment is due on Friday. 里怎样表示付款到期。</li></ol><small>根据《10招速增你的BEC词汇量》整理，示例为商务场景练习。</small></details></div><details class="panel" id="myBec"><summary style="cursor:pointer;font-weight:700">我的 BEC 资料 · 初级  <span id="packTitle">加载学习资料</span></summary>
 <p class="helper">专属链接会自动加载初中级资料。学习进度保存在当前浏览器中。</p>
-<details><summary>手动导入备用学习包</summary><input type="file" id="packFile" accept=".json,application/json" style="max-width:100%"></details><p id="packMsg" role="status"></p>
+<div id="packAccessBox" ><label for="packAccess">首次在这台设备使用</label><div class="buttons"><input id="packAccess" type="text" placeholder="粘贴专属链接或激活码" autocomplete="off" autocapitalize="off" spellcheck="false" style="min-width:0;flex:1"><button id="packActivate" type="button">自动加载</button></div><p class="helper">同一浏览器只需激活一次，不需要选择 JSON 文件。更换设备或主屏幕应用时可能需要再次激活。</p></div><details><summary>手动导入备用学习包</summary><input type="file" id="packFile" accept=".json,application/json" style="max-width:100%"></details><p id="packMsg" role="status"></p>
 <div id="packBody" hidden>
 <p class="helper">在每日学习和词库的来源菜单里可选剑桥词表、口语词汇、商务话题。复习句来自原稿，可能有语病。</p>
 <select id="packMode" aria-label="练习类型"><option value="phrases">常用语 · 跟读练习</option><option value="review">词汇复习 · 英文听写</option><option value="scans">常用语 · 扫描原页</option></select>
@@ -1733,37 +1733,67 @@ try{store.put(scans,p.scanKey);store.put(m,'vantage1');if(key)store.put(key,'acc
 }else{await useScans(p.scanKey,p.scans);delete p.scans;}
 localStorage.setItem(packKey,JSON.stringify(p));sessionStorage.setItem(packKey,'yes');location.reload();
 }
-async function syncPack(){
+const accessKey='bec-levels-access';
 const version='20261226a';
-const token=/^#study=([\w-]{43})$/.exec(location.hash)?.[1];
-if(token)history.replaceState(null,'',location.pathname+location.search);
-if(myPack?.edition===version)return;
-if(!token&&!myPack?.edition)return;
-const panel=document.getElementById('myBec');
-panel.open=true;
-const notice=document.createElement('div');
-notice.setAttribute('role','status');
-notice.style.cssText='position:fixed;z-index:99999;top:calc(12px + env(safe-area-inset-top));left:5%;width:90%;box-sizing:border-box;background:#143d42;color:white;border-radius:14px;padding:15px;text-align:center';
-document.body.append(notice);
-el('File').disabled=true;
-async function run(){
-try{
-notice.textContent='正在加载 BEC 初级和中级资料，请稍候…';
-const key=token?await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']):await useScans('access');
-if(!key)throw Error();
-const res=await fetch('./data/levels-'+version+'.bin');
-if(!res.ok)throw Error();
-const buf=new Uint8Array(await res.arrayBuffer());
-const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.subarray(0,12)},key,buf.subarray(12));
-await installPack(validatePack(JSON.parse(new TextDecoder().decode(clear))),version,key);
-}catch{
-notice.textContent='资料加载失败，请检查网络，或用专属链接在普通浏览器中重新打开。 ';
-for(const [label,action] of [['重试',run],['关闭',()=>notice.remove()]]){const b=document.createElement('button');b.textContent=label;b.onclick=action;notice.append(b)}
-}finally{el('File').disabled=false}
+let pendingSync=null;
+const getToken=value=>{const raw=String(value||'').trim();return /^[\w-]{43}$/.test(raw)?raw:/(?:^|#)study=([\w-]{43})(?:$|&)/.exec(raw)?.[1]||''};
+const readToken=()=>{try{return localStorage.getItem(accessKey)||''}catch{return ''}};
+function syncPack({token='',middle=false}={}){
+ if(pendingSync)return pendingSync;
+ const raw=getToken(token)||getToken(location.hash)||getToken(readToken());
+ pendingSync=(async()=>{
+ try{
+   let existing=null;try{existing=await useScans('vantage1')}catch{}
+   if(existing?.cards?.length&&myPack?.edition===version&&!token&&(!raw||raw===readToken())){
+     if(raw)try{localStorage.setItem(accessKey,raw)}catch{}
+     return 'ready';
+   }
+   if(existing?.cards?.length&&myPack&&!raw&&!myPack.edition&&!token)return 'ready';
+   let key;
+   if(raw){
+     if(!globalThis.crypto?.subtle)throw Error('此浏览器不支持安全解密，请使用 Safari 或 Chrome。');
+     key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+   }else if(myPack?.edition){try{key=await useScans('access')}catch{}}
+   if(!key)return 'missing';
+   const msg=middle||document.getElementById('vantage')?.open?document.getElementById('vStatus'):el('Msg');
+   if(msg)msg.textContent='正在联网加载初级和中级资料，请稍候…';
+   el('File').disabled=true;
+   const res=await fetch('./data/levels-'+version+'.bin');
+   if(!res.ok)throw Error('资料下载失败，请检查网络。');
+   const buf=new Uint8Array(await res.arrayBuffer());
+   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.subarray(0,12)},key,buf.subarray(12));
+   const p=validatePack(JSON.parse(new TextDecoder().decode(clear)));
+   if(raw)localStorage.setItem(accessKey,raw);
+   if(middle||document.getElementById('vantage')?.open)sessionStorage.setItem('bec-open-middle','yes');
+   // Store the token in the same local browser as progress; no CryptoKey cloning needed.
+   // Keep legacy stored keys working if the old link was already used.
+   await installPack(p,version,raw?null:key);
+   return 'reloading';
+ }catch(err){
+   const msg=middle?document.getElementById('vStatus'):el('Msg');
+   if(msg)msg.textContent='资料加载失败。请检查网络，或重新粘贴专属链接后重试。';
+   return 'failed';
+ }finally{el('File').disabled=false}
+ })().finally(()=>pendingSync=null);
+ return pendingSync;
 }
-await run();
+function activateFrom(input,middle){
+ const token=getToken(input.value);
+ const msg=middle?document.getElementById('vStatus'):el('Msg');
+ if(!token){msg.textContent='请粘贴完整专属链接，或43位激活码。';return}
+ input.value='';
+ syncPack({token,middle}).then(result=>{if(middle&&result==='ready')document.getElementById('openVantage').click()});
 }
-syncPack();
+window.becEnsurePack=syncPack;
+window.becActivateFrom=activateFrom;
+el('Activate').onclick=()=>activateFrom(el('Access'),false);
+el('Access').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();activateFrom(el('Access'),false)}});
+if(getToken(location.hash)||readToken()||myPack?.edition){
+ document.getElementById('myBec').open=!myPack;
+ syncPack().then(result=>{
+   if(result==='missing'||result==='failed'){document.getElementById('myBec').open=true;el('AccessBox').hidden=false}
+ });
+}
 el('File').onchange=async e=>{
 const f=e.target.files[0];if(!f)return;
 try{
@@ -1774,7 +1804,7 @@ await installPack(p);
 };
 if(!myPack)return;
 if(sessionStorage.getItem(packKey)){document.getElementById('myBec').open=true;sessionStorage.removeItem(packKey)}
-el('Body').hidden=false;if(myPack.edition)el('Msg').textContent='初级和中级资料已加载，可直接学习。';
+el('Body').hidden=false;if(myPack.edition)el('AccessBox').hidden=true;if(myPack.edition)el('Msg').textContent='初级和中级资料已加载，可直接学习。';
 el('Title').textContent=new Set([...myPack.cam,...myPack.oral,...myPack.topic].map(r=>wordKey(r.term))).size+' 个词和短语';
 let mode,idx,n,hidden=false,pages;
 function show(step=0){
@@ -1805,7 +1835,7 @@ show();
 </style>
 <div class="shell"><div class="cap"><div><small>BEC VANTAGE</small><h2>中级学习</h2></div><button id="vClose">← 返回初级</button></div>
 <div class="meta" id="vStatus" role="status"></div>
-<div id="vApp" hidden><div class="row" id="vTabs"><button data-mode="study">每日练习</button><button data-mode="all">查词</button><button data-mode="wrong">错词</button><button data-mode="text">阅读与写作</button><button data-mode="book">9 份原资料</button></div>
+<div id="vAccessBox" class="surface" hidden><p>当前浏览器尚未激活资料。粘贴专属学习链接或激活码即可自动下载，之后直接进入中级。</p><input id="vAccess" type="text" placeholder="粘贴专属链接或激活码" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button id="vActivate" class="on">自动加载资料</button><button id="vRetry">重新检查</button></div></div><div id="vApp" hidden><div class="row" id="vTabs"><button data-mode="study">每日练习</button><button data-mode="all">查词</button><button data-mode="wrong">错词</button><button data-mode="text">阅读与写作</button><button data-mode="book">9 份原资料</button></div>
 <select aria-label="选择中级资料" id="vSource"></select>
 <div class="row"><input id="vQuery" type="search" placeholder="输入英文或中文检索" aria-label="搜索当前资料"></div>
 <div class="surface"><div class="cap"><span class="tag" id="vPos"></span><select style="width:55%" id="vJump" aria-label="选择条目"></select></div>
@@ -1897,10 +1927,26 @@ $('Jump').onchange=()=>{pos=+$('Jump').value;render()};
 $('Prev').onclick=()=>{pos--;render();dialog.scrollTop=0};$('Next').onclick=()=>{pos++;render();dialog.scrollTop=0};
 $('Close').onclick=()=>dialog.close();
 document.getElementById('openVantage').onclick=async()=>{
-dialog.showModal();if(d)return;
+if(!dialog.open)dialog.showModal();if(d)return;
+$('AccessBox').hidden=true;
 $('Status').textContent='正在读取中级资料…';
 try{d=await useScans('vantage1')}catch{}
-if(!d){$('Status').textContent='请返回初级首页，展开「我的 BEC 资料」，选择包含初级和中级的学习包。';return}
-$('App').hidden=false;setup('study')
+if(!d){
+ const result=await window.becEnsurePack({middle:true});
+ if(result==='reloading')return;
+ try{d=await useScans('vantage1')}catch{}
+ if(!d){
+ $('AccessBox').hidden=false;
+ $('Status').textContent=result==='failed'?'加载失败，请检查网络后重试。':'这台设备还没有激活中级资料。';
+ return;
+ }
+}
+$('AccessBox').hidden=true;$('App').hidden=false;setup('study')
+};
+$('Activate').onclick=()=>window.becActivateFrom($('Access'),true);
+$('Access').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();window.becActivateFrom($('Access'),true)}});
+$('Retry').onclick=()=>document.getElementById('openVantage').click();
+if(sessionStorage.getItem('bec-open-middle')||new URLSearchParams(location.search).get('level')==='middle'){
+ sessionStorage.removeItem('bec-open-middle');document.getElementById('openVantage').click();
 }
 })();</script></body></html>
