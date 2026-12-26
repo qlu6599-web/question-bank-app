@@ -3,7 +3,7 @@
  "use strict";
  const cleanText=value=>String(value??"").replace(/º([CFcf])/g,"°$1").normalize("NFKC").replace(/[‘’]/g,"'").replace(/\s+/g," ").trim();
  const keyFor=text=>cleanText(text).toLowerCase();
- const silentMessage="没能播出声音。请调高媒体音量，检查蓝牙耳机，然后用 Safari 再点一次喇叭。";
+ const silentMessage="没能播出声音。请检查媒体音量和蓝牙耳机，再点一次朗读。";
 
  function createPlayer(onFailure=()=>{}){
   let player=null,ownedMedia=null,utterance=null,serial=0,watchdog=null;
@@ -49,6 +49,15 @@
    return out;
   }
   function getSources(value){return clipsFor(keyFor(value)).map(clip=>clip.src)}
+  function offlineSpeech(text){
+   const engine=browser.meSpeak;
+   if(!engine?.isConfigLoaded()||!engine.isVoiceLoaded('en/en'))return null;
+   try{
+    const wave=engine.speak(text,{voice:'en/en',speed:155,pitch:50,amplitude:100,rawdata:'data-url'});
+    if(typeof wave!=='string'||!wave.startsWith('data:audio/x-wav;base64,'))return null;
+    return wave.replace('data:audio/x-wav;base64,','data:audio/wav;base64,');
+   }catch(_){return null}
+  }
   function nativeSpeech(text,rate,token,report){
    if(token!==serial)return;
    const tts=synth(),Utterance=browser.SpeechSynthesisUtterance;
@@ -84,6 +93,7 @@
    const key=keyFor(text), supplied=options?.media;
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
    const clips=callerMedia||browser.Audio?clipsFor(key):[];
+   let triedOffline=false;
    function tryClip(index){
     if(token!==serial)return;
     let clip, cooldown;
@@ -93,7 +103,15 @@
      if((unavailableUntil.get(cooldown)||0)<=Date.now())break;
      clip=null;
     }
-    if(!clip){nativeSpeech(text,rate,token,report);return}
+    if(!clip){
+     // Generate WAV synchronously on the user's original click, independent of iOS voices.
+     if(!triedOffline){
+      triedOffline=true;
+      const generated=offlineSpeech(text);
+      if(generated){clip={slot:"offline",src:generated};cooldown="offline|"+key}
+     }
+     if(!clip){nativeSpeech(text,rate,token,report);return}
+    }
     const {slot,src}=clip;
     let resolved=false, verified=false, media=null;
     const active=()=>token===serial&&!resolved&&media===player;
