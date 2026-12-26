@@ -30,3 +30,49 @@
 .lp-tiles{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}.lp-selected{min-height:62px;background:#e8f2ef;border-radius:14px;padding:10px!important}.lp-tile{padding:10px;min-height:40px}
 .lp-celebrate{display:grid;place-items:center;font-size:60px;font-weight:900;border-radius:28px;background:#e3f4ec;color:#19766a;width:115px;height:115px;margin:16px auto}
 @media(max-width:640px){#learningPath{padding:16px}#learningPath h2{font-size:23px}.lp-step small{font-size:11px}#lpDialog{width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0;inset:0}#lpDialog .lp-shell{padding-left:18px;padding-right:18px}.lp-actions{flex-wrap:wrap}#learningPath .lp-actions .lp-primary{flex:1;white-space:nowrap}}
+
+/* Focused home screen; the original tools remain in a single collapsible section. */
+body.lp-home .nav,body.lp-home .study-mobile-nav{display:none!important}
+body.lp-home .headerlabel{font-size:11px}body.lp-home .topinner{padding-bottom:10px}
+body.lp-home main{padding-top:12px}
+#learningPath{max-width:620px;margin:0 auto 10px;padding:16px;border-radius:19px}
+#learningPath h2{font-size:23px}
+#learningPath .lp-stats{margin:12px 0;gap:6px}
+#learningPath .lp-stats div{padding:8px 4px}
+#learningPath .lp-stats b{font-size:21px}
+#learningPath .lp-pill{padding:6px 10px;gap:1px}
+#learningPath .lp-pill b{font-size:20px}
+#learningPath .lp-route{padding:6px 0}
+#learningPath .lp-step{padding:6px 0;gap:10px}
+#learningPath .lp-step+.lp-step:before{top:-7px;height:12px}
+#learningPath .lp-step small{line-height:1.4}
+#learningPath .lp-main-start{display:block;width:100%;margin:7px 0 12px;min-height:50px;font-size:17px}
+.lp-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#learningPath .lp-tool{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:8px 3px 10px;border:1px solid #d6e4e2;background:#f7faf9;color:#24444d;border-radius:12px;min-height:82px;font:inherit;cursor:pointer}
+.lp-tool-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#def0eb;color:#16665c;font-size:20px;font-weight:800;line-height:1}
+.lp-tool b{font-size:13px;line-height:1.3}.lp-tool small{font-size:11px;color:#5c7278;white-space:nowrap}
+.lp-home-links{display:flex;gap:7px;flex-wrap:wrap;max-width:620px;margin:0 auto 9px}
+.lp-home-links button,.lp-home-links a{flex:1;min-height:42px;display:grid;place-items:center;text-align:center;text-decoration:none;font-weight:750;color:#285359;background:#eaf3f1;border:1px solid #d6e3e2;border-radius:10px;padding:8px 6px;min-width:100px}
+.lp-legacy{max-width:620px;margin:0 auto 16px;border:1px solid #d6e3e2;border-radius:12px;background:white;padding:0 10px}
+.lp-legacy>summary{font-weight:750;font-size:14px;color:#34575c;cursor:pointer;min-height:44px;padding:11px 2px}
+.lp-legacy[open]>summary{border-bottom:1px solid #e3eceb;margin-bottom:12px}
+.lp-secondary-links{margin-top:5px}
+#lpDialog .lp-word{font-size:clamp(26px,6.5vw,36px);line-height:1.22}
+#lpBody h2{font-size:23px;margin:6px 0 14px}
+#lpBody .lp-privacy{font-size:12px;margin:9px 0;line-height:1.45}
+#lpBody .lp-mic{display:grid;gap:8px;background:#edf5f2;border:1px solid #d5e5e1;border-radius:16px;padding:12px;margin:10px 0}
+#lpBody .lp-mic-text{margin:0;font-size:14px;color:#47656d;line-height:1.45}
+#lpBody .lp-mic audio{display:block;width:100%;max-width:100%;margin-top:8px}
+#lpBody .lp-mic .lp-btn{width:100%;min-height:46px}
+#lpDialog .lp-neutral{background:#eaf2f5;border-color:#c4d9e0;color:#3c5a63}
+#lpDialog .lp-feedback strong{font-size:27px}
+#lpDialog .lp-feedback p{font-size:15px;font-weight:650;margin:7px 0}
+#lpDialog .lp-feedback small{font-size:12px;font-weight:500;line-height:1.4;display:block}
+#lpBody .lp-bubble{border:1px solid #d3e2e0;background:#ecf6f2;border-radius:17px 17px 17px 5px;padding:13px;margin:8px 0 15px}
+#lpBody .lp-conversation{font-size:19px;font-weight:800;line-height:1.4;margin:0 0 7px}
+#lpBody .lp-bubble small{display:block;color:#516c72;font-size:13px;line-height:1.5;margin-bottom:8px}
+#lpBody .lp-bubble button{padding:6px 11px;min-height:36px;font-size:13px}
+#lpBody h3{font-size:16px;margin:12px 0 0}
+#lpBody .lp-options{margin:10px 0;gap:8px}
+#lpBody .lp-option{padding:12px;font-size:15px}
+@media(max-width:400px){#learningPath{padding:13px}.lp-tool small{font-size:10px}.lp-tool b{font-size:12px}body.lp-home .headerlabel{display:none}.lp-step small{font-size:11px}#lpDialog .lp-shell{padding-left:14px;padding-right:14px}}
