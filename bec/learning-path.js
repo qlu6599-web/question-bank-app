@@ -219,7 +219,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
    if(feedback.skipped||feedback.self)add(B,"div","尚未自动识别通过，请重新跟读。","lp-feedback lp-neutral");
    else {
     const r=A.score(q.target,feedback.recognized||feedback.value);
-    let card=add(B,"div",undefined,"lp-coach-summary");add(card,"strong",r.value+"% 识别匹配");add(card,"p","听到："+r.recognized,"lp-muted");
+    let card=add(B,"div",undefined,"lp-coach-summary");add(card,"strong",r.value+"% 识别匹配"+(feedback.engine?" · "+feedback.engine:""));add(card,"p","听到："+r.recognized,"lp-muted");
     if(r.extras.length)add(card,"small","额外识别："+r.extras.join(" "));
     let words=add(B,"div",undefined,"lp-coach-words"),detail=add(B,"div",undefined,"lp-coach-detail");
     function showWord(item){detail.replaceChildren();let pron=lookupPron?.(item.word)||{},guide=A.coach(item.word,pron.ipa);add(detail,"h3",item.word);if(guide.ipa)add(detail,"p",guide.ipa,"lp-ipa");if(pron.zh)add(detail,"small",pron.zh);add(detail,"p",item.status==="matched"?"已识别匹配；仍可练习标准读法。":item.heard.length?"识别为 "+item.heard.join(" ")+"，建议重点练习。":"未识别到这个词，建议单独重读。");add(detail,"p",guide.tip);let buttons=add(detail,"div",undefined,"lp-play");btn(buttons,"🔊 正常",()=>play(item.word));btn(buttons,"慢速",()=>play(item.word,true));}
@@ -231,51 +231,80 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
    if(passed){btn(F,"继续",next,"lp-btn lp-primary");return}add(B,"div","跟读尚未通过。请先听标记单词的示范，再重新读整题。","lp-feedback lp-wrong");
   }
   if(!inline)add(B,"p","点击麦克风后，优先设备本地识别。Safari / Chrome 在本地不可用时可能通过 Apple / Google 语音服务处理你主动录制的语音；本站不上传或保存录音。","lp-muted lp-privacy");
+
   const area=add(B,"div",undefined,inline?"lp-mic lp-inline-mic":"lp-mic"),result=add(area,"p",inline?"点击左侧麦克风练习英文发音。":"准备好后开始跟读。","lp-mic-text");
-  let recognition=null,recorder=null,stream=null,url=null,timer=null,alive=true,recorded=false,busy=false,recording=false;
+  let recognition=null,recorder=null,stream=null,timer=null,alive=true,busy=false,recording=false,preparing=false;
   const candidate=global.SpeechRecognition||global.webkitSpeechRecognition;
   const ua=navigator.userAgent||"",vendor=navigator.vendor||"";
   const iosChrome=/CriOS\//.test(ua),chrome=(/Chrome\//.test(ua)&&/Google Inc/.test(vendor)&&!/(Edg|OPR|Opera|SamsungBrowser|Vivaldi|HuaweiBrowser)\//i.test(ua))||iosChrome;
   const safari=/Version\/[\d.]+.*Safari\//.test(ua)&&/Apple/.test(vendor)&&!/(CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|YaBrowser)\//i.test(ua);
   const cloudAllowed=chrome||safari;
   const localCapable=!!candidate&&"processLocally" in candidate.prototype&&typeof candidate.available==="function";
-  const recogCtor=candidate&&(cloudAllowed||localCapable)?candidate:null;
-  let localReady=false;
-  const setBusy=(flag)=>{busy=flag;start.disabled=flag||!recogCtor||(!cloudAllowed&&!localReady);local.disabled=flag&&!recording};
+  const nativeReady=()=>!!candidate&&(cloudAllowed||localReady);
+  let localReady=false,preferOffline=!candidate||!cloudAllowed||global.BECLocalSpeech?.ready();
+  const offlineSupported=()=>!!global.BECLocalSpeech?.supported();
+  const offlineMode=()=>preferOffline||!nativeReady();
   const clear=()=>{if(timer!==null){clearTimeout(timer);timer=null}};
   const stopTracks=()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}};
-  micCleanup=()=>{alive=false;clear();try{recognition?.abort()}catch(_){}try{if(recorder&&recorder.state!=="inactive")recorder.stop()}catch(_){}stopTracks();if(url)URL.revokeObjectURL(url)};
-  function accept(text){
-   if(!alive||speechPassed(q.target,getFeedback()))return;
-   const r=A.score(q.target,text);const ok=r.words.length>0&&r.missed.length===0&&r.extras.length===0;const track=state.tracks[s.track];track.pronunciation??={};for(const item of r.words){const k=key(item.word);if(item.status!=="matched"){const previous=track.pronunciation[k]||{count:0};track.pronunciation[k]={word:item.word,count:previous.count+1};}else if(q.coach&&track.pronunciation[k])delete track.pronunciation[k];}
-   s.attempts++;if(ok)s.correct++;else noteMistake(s,track,q,w);
-   putFeedback({ok,right:q.target,value:text,score:r.value,recognized:r.recognized,missed:r.missed});save();renderQuestion();
+  const readyLabel=()=>inline?(feedback?"🎙 重读":"🎙 跟读"):(feedback?"🎙 重新跟读评分":"🎙 开始跟读评分");
+  function updateButtons(){
+   const offline=offlineMode(),modelReady=global.BECLocalSpeech?.ready();
+   start.textContent=recording?(inline?"■ 停止":"■ 结束录音并评分"):preparing?"加载中…":busy?"识别中…":offline&&!modelReady?(inline?"🎙 启用AI":"🎙 启用本地AI识别"):readyLabel();
+   start.disabled=preparing||(busy&&!recording)||(!nativeReady()&&!offlineSupported());
+   mode.hidden=(!nativeReady()||!offlineSupported()||busy||recording||preparing);mode.textContent=offline?"切换系统语音识别":"系统识别不稳定？改用本地AI";
+   if(!busy&&!recording&&!preparing)hint.textContent=offline?(modelReady?"本地AI评分 · 录音不上传 · 再按结束":"本地AI评分：首次下载约50–80MB，建议连接Wi-Fi；完成后可反复使用。"):"系统语音识别 · 点击后直接跟读";
   }
-  const start=btn(inline?F:area,inline?(feedback?"🎙 重读":"🎙 跟读"):recogCtor?(feedback?"🎙 重新跟读评分":"🎙 开始跟读评分"):"当前浏览器不支持自动评分",()=>{
-   if(busy||!recogCtor||(!cloudAllowed&&!localReady))return;stop?.();setBusy(true);result.textContent="正在听，请清楚地读出英文…";
-   try{
-    if(inline){inline.parent.reveal=true;inline.showEnglish?.();}
-    const r=recognition=new recogCtor();r.lang="en-GB";if(localReady){r.processLocally=true;if(r.processLocally!==true)throw Error("Local-only recognition unavailable")}else if(!cloudAllowed)throw Error("Remote recognition disabled");r.interimResults=false;r.continuous=false;r.maxAlternatives=3;
-    r.onresult=e=>{if(!alive||recognition!==r)return;clear();const alternatives=Array.from(e.results[e.resultIndex||0]||[]).map(x=>x.transcript).filter(Boolean);if(!alternatives.length){result.textContent="没有识别到文字，请重新跟读。";setBusy(false);return}accept(alternatives[0])};
-    r.onerror=e=>{if(!alive||recognition!==r)return;clear();result.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?"麦克风或语音识别未获授权，可使用本地录音。":e.error==="no-speech"?"没有听到声音，请再试一次。":"识别服务暂不可用，可使用本地录音自评。";setBusy(false)};
-    r.onend=()=>{if(!alive||recognition!==r)return;clear();if(busy&&!speechPassed(q.target,getFeedback())){result.textContent="未识别到完整内容，可重新跟读。";setBusy(false)}};
+  const setBusy=flag=>{busy=flag;updateButtons()};
+  micCleanup=()=>{alive=false;clear();try{recognition?.abort()}catch(_){}try{if(recorder&&recorder.state!=="inactive")recorder.stop()}catch(_){}stopTracks()};
+  function accept(text,engine){
+   if(!alive||speechPassed(q.target,getFeedback()))return;
+   if(!String(text||"").trim()){result.textContent="未识别到英文，请靠近麦克风重新跟读。";setBusy(false);return}
+   const r=A.score(q.target,text),ok=r.words.length>0&&r.missed.length===0&&r.extras.length===0,track=state.tracks[s.track];track.pronunciation??={};
+   for(const item of r.words){const k=key(item.word);if(item.status!=="matched"){const previous=track.pronunciation[k]||{count:0};track.pronunciation[k]={word:item.word,count:previous.count+1};}else if(q.coach&&track.pronunciation[k])delete track.pronunciation[k]}
+   s.attempts++;if(ok)s.correct++;else noteMistake(s,track,q,w);
+   putFeedback({ok,right:q.target,value:text,score:r.value,recognized:r.recognized,missed:r.missed,engine});save();renderQuestion()
+  }
+  function showEnglish(){if(inline){inline.parent.reveal=true;inline.showEnglish?.()}}
+  function useNative(){
+   if(!nativeReady()||busy)return;stop?.();setBusy(true);result.textContent="正在听，请清楚地读出英文…";
+   try{showEnglish();const r=recognition=new candidate();r.lang="en-GB";if(localReady){r.processLocally=true;if(r.processLocally!==true)throw Error("Local-only recognition unavailable")}else if(!cloudAllowed)throw Error("Remote recognition disabled");
+    r.interimResults=false;r.continuous=false;r.maxAlternatives=3;
+    r.onresult=e=>{if(!alive||recognition!==r)return;clear();const options=Array.from(e.results[e.resultIndex||0]||[]).map(x=>x.transcript).filter(Boolean);accept(options[0],localReady?"系统本地":"系统语音识别")};
+    r.onerror=e=>{if(!alive||recognition!==r)return;clear();recognition=null;if(e.error!=="no-speech"&&offlineSupported())preferOffline=true;result.textContent=e.error==="no-speech"?"没有听到声音，请再次跟读。":e.error==="not-allowed"?"麦克风权限未获授权，请允许麦克风后再试。":"系统识别不可用，可点击启用本地AI评分。";setBusy(false)};
+    r.onend=()=>{if(!alive||recognition!==r)return;clear();recognition=null;if(busy&&!speechPassed(q.target,getFeedback())){result.textContent="未识别到完整内容，请重新跟读。";setBusy(false)}};
     r.start();timer=setTimeout(()=>{try{r.stop()}catch(_){}},15000)
-   }catch(e){clear();result.textContent="无法启动语音评分，可使用本地录音。";setBusy(false)}
-  },inline?"lp-btn lp-card-mic":"lp-btn lp-primary");start.disabled=!recogCtor||!cloudAllowed;if(inline)start.hidden=start.disabled;if(localCapable)candidate.available({langs:["en-GB"],processLocally:true}).then(v=>{if(!alive)return;localReady=v==="available";start.disabled=busy||(!cloudAllowed&&!localReady);if(inline){start.hidden=start.disabled;if(localReady){area.append(local);local.textContent="本地录音自评"}}else if(localReady)start.textContent="🎙 开始本地跟读评分";else if(!cloudAllowed)start.textContent="当前设备不支持本地评分，请用 Safari 或 Chrome"}).catch(()=>{});
-  const local=btn(inline&&start.disabled?F:area,inline&&start.disabled?"🎙 录音":"本地录音自评",async()=>{
+   }catch(e){clear();recognition=null;if(offlineSupported())preferOffline=true;result.textContent="系统识别无法启动，请尝试本地AI评分。";setBusy(false)}
+  }
+  async function useOffline(){
+   if(!offlineSupported()){result.textContent="当前浏览器缺少本地识别所需的录音或WebAssembly功能，请检查浏览器版本与麦克风权限。";return}
    if(recording){try{recorder.stop()}catch(_){}return}
-   if(busy)return;if(!navigator.mediaDevices?.getUserMedia||!global.MediaRecorder){result.textContent="此浏览器无法录音，请改用 Safari 或 Chrome。";return}
-   setBusy(true);stop?.();if(inline){inline.parent.reveal=true;inline.showEnglish?.()}result.textContent="请允许使用麦克风…";
+   if(busy||preparing)return;stop?.();
+   if(!global.BECLocalSpeech.ready()){
+    preparing=true;updateButtons();result.textContent="正在加载本地识别模型，请保持页面打开…";
+    try{await global.BECLocalSpeech.prepare(p=>{if(alive)result.textContent=p.percent==null?"正在准备 "+p.file:"正在下载 "+p.file+" · "+p.percent+"%"});
+     if(!alive)return;result.textContent="本地AI已就绪。点击麦克风开始跟读。"
+    }catch(e){if(alive)result.textContent="模型下载或初始化失败。请检查网络、存储空间后点击重试。"+(nativeReady()?"也可切回系统识别。":"")}
+    finally{preparing=false;if(alive)updateButtons()}return
+   }
+   setBusy(true);showEnglish();result.textContent="请允许使用麦克风…";
    try{
-    const acquired=await navigator.mediaDevices.getUserMedia({audio:true});
+    const acquired=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     if(!alive){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;
     const chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
-    recorder.onstop=()=>{clear();stopTracks();if(!alive)return;recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);local.textContent=inline&&local.parentElement===F?"🎙 重录":"重新录音";if(!chunks.length){result.textContent="没有录到内容，请重试。";return}if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType||chunks[0].type}));recorded=true;result.replaceChildren();add(result,"span","录音完成，可试听纠正；本地录音不算通关，仍需自动识别通过。");const a=add(result,"audio");a.controls=true;a.src=url;};
-    recorder.onerror=()=>{stopTracks();recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);result.textContent="录音失败，请重试。"};
-    recorder.start();recording=true;local.disabled=false;local.textContent=inline&&local.parentElement===F?"■ 停止":"结束录音";result.textContent="正在录音，请朗读…";timer=setTimeout(()=>{if(recording&&recorder.state!=="inactive")recorder.stop()},15000)
-   }catch(e){stopTracks();recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);result.textContent="麦克风权限或设备不可用。"}
-  },inline&&start.disabled?"lp-btn lp-card-mic":"lp-btn");
-  if(start.disabled)add(area,"small","当前浏览器暂不能自动评分。本地录音仅供练习，需使用支持语音识别的 Safari 或 Chrome 才能通关。","lp-muted");
+    recorder.onstop=async()=>{clear();stopTracks();if(!alive)return;recording=false;updateButtons();if(!chunks.length){result.textContent="没有录到声音，请重试。";setBusy(false);return}
+     result.textContent="正在本地识别，请稍候…";
+     try{const blob=new Blob(chunks,{type:recorder.mimeType||chunks[0].type});const text=await global.BECLocalSpeech.recognize(blob);if(alive)accept(text,"本地AI")}
+     catch(e){if(alive){result.textContent="本地识别失败："+String(e?.message||"请重新跟读。");setBusy(false)}}
+    };
+    recorder.onerror=()=>{clear();stopTracks();recording=false;if(alive){result.textContent="录音失败，请检查权限后重试。";setBusy(false)}};
+    recorder.start();recording=true;updateButtons();const spokenWords=String(q.target).trim().split(/\s+/).length;const seconds=Math.min(30,Math.max(6,Math.ceil(spokenWords*1.25+3)));result.textContent="正在录音，读完再点麦克风结束（最长 "+seconds+" 秒）。";timer=setTimeout(()=>{if(recording&&recorder.state!=="inactive")recorder.stop()},seconds*1000)
+   }catch(e){clear();stopTracks();recording=false;if(alive){result.textContent="无法使用麦克风，请检查浏览器权限。";setBusy(false)}}
+  }
+  const start=btn(inline?F:area,readyLabel(),()=>{if(offlineMode())useOffline();else useNative()},inline?"lp-btn lp-card-mic":"lp-btn lp-primary");
+  const mode=btn(area,"切换识别方式",()=>{if(busy||recording||preparing)return;preferOffline=!offlineMode();result.textContent=preferOffline?"点击麦克风启用本地AI评分。":"已切换系统语音识别。";updateButtons()},"lp-btn");
+  const hint=add(area,"small","","lp-muted lp-asr-hint");
+  updateButtons();
+  if(localCapable)candidate.available({langs:["en-GB"],processLocally:true}).then(v=>{if(!alive)return;localReady=v==="available";if(localReady&&!global.BECLocalSpeech?.ready()&&!busy&&!preparing)preferOffline=false;updateButtons()}).catch(()=>{});
  }
 
  function activeLearn(s,q,w){
@@ -310,7 +339,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const submit=btn(foot,both?"继续下一题":typedOK?"等待跟读通过":"检查翻译",()=>{if(both){next();return}if(typedOK||!input.value.trim())return;strictCardAnswer(s,track,q,w,input.value);delete q.draft;save();renderQuestion()},"lp-btn lp-primary");
   submit.disabled=!both&&(typedOK||!input.value.trim());input.oninput=()=>{q.draft=input.value;submit.disabled=!input.value.trim()};input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!submit.disabled){e.preventDefault();submit.click()}};
   speechQuestion(s,{...q,target:w.en},w,{parent:q,area:speech,mic,showEnglish:showReference});
-  if(!spokenOK)add(speech,"small","按麦克风主动录音；自动识别仅使用原有授权服务。","lp-muted lp-card-privacy");
+  if(!spokenOK)add(speech,"small","按麦克风主动录音；本地AI在设备内识别，系统识别仅使用原有授权服务。","lp-muted lp-card-privacy");
   add(foot,"small",both?"本题两个项目均通过。":"跟读和翻译都通过后才能进入下一题。","lp-muted lp-gate-note");
  }
  function renderQuestion(){
