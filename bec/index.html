@@ -15,8 +15,11 @@ main{max-width:1110px;margin:auto;padding:25px 18px 70px}.view{display:none}.vie
 
 <div class="nav"><nav id="navbar" aria-label="主要导航"><button data-tab="home" type="button" aria-controls="home" class="active" aria-current="page"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span class="nav-wide">学习首页</span><span class="nav-short">首页</span></button><button data-tab="learn" type="button" aria-controls="learn"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="14" height="16" rx="2"/><path d="M10 9h6m-6 4h6"/></svg><span class="nav-wide">今日背词</span><span class="nav-short">背词</span></button><button data-tab="review" type="button" aria-controls="review"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6m-3-6V6m0 6h6m3-4v5l3 2"/></svg><span class="nav-wide">复习巩固</span><span class="nav-short">复习</span></button><button data-tab="grammar" type="button" aria-controls="grammar"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></svg><span class="nav-wide">语法课堂</span><span class="nav-short">语法</span></button><button data-tab="library" type="button" aria-controls="library"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 6 6"/></svg><span class="nav-wide">词库查询</span><span class="nav-short">查词</span></button><button data-tab="mine" type="button" aria-controls="mine"><svg class="compact-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg><span class="nav-wide">我的学习</span><span class="nav-short">我的</span></button><button data-tab="becCoach" class="study-desktop-tab" type="button" aria-controls="becCoach">BEC 拆词拼句</button><button data-tab="degreeStudy" class="study-desktop-tab" type="button" aria-controls="degreeStudy">学位英语</button><a href="./library.html" style="display:inline-flex;align-items:center;text-decoration:none;flex-shrink:0;white-space:nowrap;padding:10px 14px;border-radius:10px;background:#eaf2ff;color:#1c568d;font-size:13px;font-weight:750">8大学习库 ↗</a></nav></div>
 <main>
-<section class="view active" id="home"><details class="panel" id="myBec"><summary style="cursor:pointer;font-weight:700">我的 BEC 资料 · <span id="packTitle">导入学习包</span></summary>
-<p class="helper">选择个人学习包（JSON），仅保存在本浏览器。原有词单与学习进度保留。</p>
+<section class="view active" id="home"><div id="levels"><style>
+#levels{margin:0 0 14px}#levels .levelrow{display:flex;gap:6px;background:#e4edf5;padding:5px;border-radius:17px;align-items:center}#levels .levelrow>*{flex:1;text-align:center;padding:11px 3px;font-size:15px;font-weight:700;border-radius:13px}#levels .levelrow b{background:white;box-shadow:0 2px 6px #19345312}#levels .levelrow button{background:none;color:#086453;border:none}#levels details{background:white;border:1px solid #dce6ed;border-radius:15px;margin-top:10px;padding:15px}#levels summary{cursor:pointer;font-size:15px;font-weight:700}#levels ol{padding-left:24px}#levels li{padding:6px 0;line-height:1.65}#levels li::marker{color:#3876a7;font-weight:bold}#levels li b{display:block}
+</style><div class="levelrow"><b>初级 · Preliminary</b><button id="openVantage">中级 · Vantage →</button></div>
+<details><summary>初级 · 十招记词</summary><p class="helper">用一份报价单练习今天的词。每次选一招，做完再换。</p><ol><li><b>Connect · 串起来</b>按业务顺序串起 quote 报价、order 订单、invoice 发票、payment 付款。</li><li><b>Write · 写一句</b>用 invoice 造句。Please send me the invoice. 请把发票发给我。</li><li><b>Draw · 画出来</b>画一个信封和回形针，旁边写 attachment（附件）。</li><li><b>Act · 演一遍</b>想象你正在递交合同，边做动作边说 Please sign here. 请在这里签字。</li><li><b>Create · 做词卡</b>正面写 payment，背面写“付款”和 payment terms（付款条件）。每周加新卡，也翻旧卡。</li><li><b>Associate · 用颜色联想</b>把已付款 paid 标绿，逾期 overdue 标红。看到颜色先试着说英文。</li><li><b>Listen · 听相近的声音</b>对比 pay 和 payment。先听共同的 pay，再听后面的音节。</li><li><b>Choose · 选常用词</b>从今天的工作中挑三个你会用到的词，比如报价、税率和续约。</li><li><b>Limit · 限定数量</b>每天先学 10～15 个新词。昨天的词还不熟，就先复习。</li><li><b>Observe · 回到原文找词</b>读邮件时圈出学过的词，看看 due 在 Payment is due on Friday. 里怎样表示付款到期。</li></ol><small>根据《10招速增你的BEC词汇量》整理，示例为商务场景练习。</small></details></div><details class="panel" id="myBec"><summary style="cursor:pointer;font-weight:700">我的 BEC 资料 · 初级  <span id="packTitle">导入学习包</span></summary>
+<p class="helper">在此导入初中级合并包（JSON），仅保存在本浏览器。原有词单与学习进度保留。</p>
 <input type="file" id="packFile" accept=".json,application/json" style="max-width:100%"><p id="packMsg" role="status"></p>
 <div id="packBody" hidden>
 <p class="helper">在每日学习和词库的来源菜单里可选剑桥词表、口语词汇、商务话题。复习句来自原稿，可能有语病。</p>
@@ -1714,6 +1717,11 @@ const p=validatePack(JSON.parse(await f.text()));
 if(!Array.isArray(p.scans)||!p.scans.length||!p.scans.every(x=>typeof x==='string'&&/^iVBOR[\w+/=]+$/.test(x)))throw Error();
 el('Msg').textContent='正在保存到本机…';
 p.scanKey='current';p.pages=p.scans.length;
+if(p.middle){
+const m=p.middle;
+if(!Array.isArray(m.cards)||!m.cards.length||!m.cards.every(w=>typeof w.t==='string'&&Array.isArray(w.defs)&&Array.isArray(w.refs)&&w.refs.every(Array.isArray)&&Array.isArray(w.info))||!['letters','essays','pairs','mail','practice','raw'].every(k=>Array.isArray(m[k])&&m[k].length)||m.raw.length!==10||!m.raw.every(Array.isArray)||m.practice.length!==m.mail.length)throw Error();
+await useScans('vantage1',m);delete p.middle;
+}
 await useScans(p.scanKey,p.scans);delete p.scans;
 localStorage.setItem(packKey,JSON.stringify(p));sessionStorage.setItem(packKey,'yes');location.reload();
 }catch{el('Msg').textContent='导入失败，请确认选择了完整的 JSON 学习包，并允许浏览器保存数据。';e.target.value=''}
@@ -1745,4 +1753,108 @@ el('Hide').onclick=()=>{hidden=!hidden;el('En').hidden=hidden;el('Hide').textCon
 const normal=x=>x.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 el('Check').onclick=()=>{el('Result').textContent=normal(el('Answer').value)===normal(el('En').textContent)?'正确！':'再听一次，或对照英文检查。'};
 show();
+})();</script><dialog id="vantage" aria-label="BEC 中级">
+<style>
+#vantage{--green:#116555;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;inset:0;padding:0;margin:0;border:0;color:#173832;background:#f1f6f4;overscroll-behavior:contain;line-height:1.6}body:has(#vantage[open]){overflow:hidden}#vantage .shell{width:min(100%,810px);padding:20px 16px 90px;margin:auto}#vantage .cap{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}#vantage h2{margin:0;font-size:23px;color:#133e36}#vantage small,#vantage .meta{color:#506d66;font-size:13px}#vantage .surface{padding:18px;background:white;border-radius:18px;margin:14px 0;border:1px solid #dceae4}#vantage .row{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0;align-items:center}#vantage button,#vantage select,#vantage input,#vantage textarea{font:inherit;font-size:16px;min-width:0;border:1px solid #d4e4de;border-radius:11px;padding:9px 12px;color:#195547;background:white}#vantage button{font-size:14px;font-weight:650;cursor:pointer;width:auto;min-height:43px}#vantage .on{background:var(--green);color:white;border-color:var(--green)}#vantage :is(input,textarea,select){width:100%}#vantage .copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:14px 0;font-size:17px}#vantage h3{font-size:26px;line-height:1.35;overflow-wrap:anywhere;margin:14px 0}#vantage .tag{background:#daf1e8;padding:5px 10px;border-radius:9px;font-size:13px}#vantage [hidden]{display:none!important}#vantage img{width:100%;height:auto}#vantage summary{cursor:pointer}#vantage button:disabled{opacity:.45}#vantage textarea{min-height:132px}
+</style>
+<div class="shell"><div class="cap"><div><small>BEC VANTAGE</small><h2>中级学习</h2></div><button id="vClose">← 返回初级</button></div>
+<div class="meta" id="vStatus" role="status"></div>
+<div id="vApp" hidden><div class="row" id="vTabs"><button data-mode="study">每日练习</button><button data-mode="all">查词</button><button data-mode="wrong">错词</button><button data-mode="text">阅读与写作</button><button data-mode="book">9 份原资料</button></div>
+<select aria-label="选择中级资料" id="vSource"></select>
+<div class="row"><input id="vQuery" type="search" placeholder="输入英文或中文检索" aria-label="搜索当前资料"></div>
+<div class="surface"><div class="cap"><span class="tag" id="vPos"></span><select style="width:55%" id="vJump" aria-label="选择条目"></select></div>
+<div id="vContent"></div><div class="row"><button id="vPrev">上一条</button><button class="on" id="vNext">下一条</button></div></div>
+<small>中级进度只存于当前浏览器。原资料保留原稿用语，部分例句有拼写或语法问题。信函练习采用改写的现代英语表达。</small></div></div></dialog><script>(()=>{
+const $=x=>document.getElementById('v'+x),dialog=document.getElementById('vantage'),container=$('Content');
+const books=['','背单词捷径和三大原则','国际金融词汇','商务信函写作常用句型','商务英语近义词辨析','商务邮件常用语句型','通关2000词','中级高频词汇表','中级高频词汇讲解','中级写作范文20篇'];
+const titles='交货投诉 包装改进 消防通道 培训通知 客户参观 改约会面 推迟出差 出行建议 订单颜色错误 翻译需求 客户回函 利润分析 拖拉机市场调查 调整会面 展会场地 假日趋势 汽车对比 店铺比较 质量管理 消费变化'.split(' ');
+const key='bec-vantage-progress-1',progress=JSON.parse(localStorage.getItem(key)||'null')||{miss:[],done:{},pos:{},notes:{}};
+const save=()=>localStorage.setItem(key,JSON.stringify(progress)),day=new Date().toLocaleDateString('sv-SE');
+let d,mode='study',list=[],pos=0,src,pk;
+const node=(tag,str,parent=container,cl='')=>{let e=document.createElement(tag);e.className=cl;e.textContent=str;parent.append(e);return e};
+const button=(label,f,parent=container,cl='')=>{const b=node('button',label,parent,cl);b.onclick=f;return b};
+const option=(s,k,label)=>s.add(new Option(label,k));
+function setup(m){
+mode=m;for(let b of $('Tabs').children)b.classList.toggle('on',b.dataset.mode===mode);
+$('Query').value='';$('Source').replaceChildren();
+if(mode==='text')for(const [k,v] of Object.entries({essays:'写作范文 · 20 篇',mail:'商务邮件 · 65 条',letters:'信函场景 · 10 句',pairs:'近义词 · 25 组',method:'记词方法与阅读技巧'}))option($('Source'),k,v);
+else if(mode==='book')books.forEach((t,i)=>{if(i)option($('Source'),i,t)});
+else for(let i of [0,7,8,6,2])option($('Source'),i,i?books[i]+' · '+d.cards.filter(w=>w.refs.some(r=>r[0]===i)).length:'全部中级词汇 · '+d.cards.length);
+filter()
+}
+function filter(){
+src=$('Source').value;let q=$('Query').value.trim().toLowerCase();
+pk=mode+src+(mode==='study'?day:'');
+const scan=mode==='book'&&src==='3';$('Query').hidden=scan||mode==='study';
+if(scan||mode==='study')q='';
+if(mode==='text'||mode==='book'){
+const records=mode==='book'?d.raw[src]:src==='method'?d.raw[1]:d[src];
+list=records.map((v,i)=>({v,i,label:mode==='book'||src==='method'?'第 '+(i+1)+' 页':src==='essays'?(i<10?'短文 ':'长文 ')+(i%10+1)+' · '+titles[i]:src==='letters'?v[0]:(i+1)+' · '+(src==='mail'&&d.practice?d.practice[i][1]:v.split('\n')[0]).slice(0,32)})).filter(x=>!q||(x.label+' '+x.v+' '+(src==='mail'?d.practice?.[x.i]:'') ).toLowerCase().includes(q))
+}else{
+list=d.cards.filter(w=>(!+src||w.refs.some(r=>r[0]===+src))&&(mode!=='wrong'||progress.miss.includes(w.t))&&(!q||(w.t+' '+w.defs.join(' ')).toLowerCase().includes(q))).sort((a,b)=>a.t.localeCompare(b.t));
+if(mode==='study'){
+let offset=Math.floor(Date.parse(day)/86400000)*15%list.length;list=list.slice(offset).concat(list.slice(0,offset)).slice(0,15)
+}
+}
+pos=q?0:Math.min(progress.pos[pk]||0,Math.max(0,list.length-1));$('Jump').replaceChildren();
+list.forEach((r,i)=>option($('Jump'),i,r.label||r.t));render()
+}
+function render(){
+container.replaceChildren();$('Jump').value=String(pos);$('Jump').hidden=!list.length;
+$('Prev').disabled=pos===0;$('Next').disabled=pos>=list.length-1;
+$('Status').textContent=d.cards.length.toLocaleString('zh-CN')+' 个中级词和短语 · 今日答对 '+Object.values(progress.done).filter(x=>x===day).length+' 个 · 错词 '+progress.miss.length+' 个';
+$('Pos').textContent=(list.length?pos+1:0)+' / '+list.length;
+if(!list.length){node('p',mode==='wrong'?'当前范围内没有错词。':'没有匹配结果，试试更短的关键词。');return}
+const r=list[pos];if(!$('Query').value)progress.pos[pk]=pos;save();
+if(r.t){
+const meta=node('small',[...new Set(r.refs.map(([i,p])=>books[i]+' p.'+p))].join(' · '));
+const title=node('h3',r.t);title.lang='en';
+node('div',r.defs.join('  /  '),container,'copy');
+const audio=node('div','',container,'row');
+button('朗读',()=>speak(r.t),audio);button('慢速',()=>speak(r.t,true),audio);
+const hide=button('隐藏英文',()=>{title.hidden=!title.hidden;hide.textContent=title.hidden?'显示英文':'隐藏英文';input.focus()},audio);
+const input=node('input','');input.placeholder='根据中文或发音拼写';input.autocomplete='off';input.spellcheck=false;input.lang='en';
+const row=node('div','',container,'row'),msg=node('p','');msg.setAttribute('role','status');
+const norm=x=>x.toLowerCase().trim().replace(/[’]/g,"'").replace(/\s+/g,' ');
+function check(){
+if(!input.value.trim()){msg.textContent='先输入你的答案。';return}
+if(norm(input.value)===norm(r.t)){
+progress.done[r.t]=day;progress.miss=progress.miss.filter(t=>t!==r.t);save();
+if(mode==='wrong'){filter();return}
+render();container.prepend(Object.assign(document.createElement('strong'),{textContent:'✓ 拼写正确'}))
+}else{if(!progress.miss.includes(r.t))progress.miss.push(r.t);save();msg.textContent='已记入中级错词，再试一次。';input.select()}
+}
+button('核对拼写',check,row,'on');input.onkeydown=e=>{if(e.key==='Enter')check()};
+button('加入错词',()=>{if(!progress.miss.includes(r.t))progress.miss.push(r.t);save();render();container.prepend(Object.assign(document.createElement('small'),{textContent:'已加入中级错词'}))},row);
+if(r.info.length){let det=node('details','');node('summary','展开高频词讲解与例句',det);node('div',r.info.join('\n\n'),det,'copy')}
+}else{
+if(mode==='book'&&src==='3'){const img=node('img','');img.alt=r.label;img.src='data:image/png;base64,'+r.v;return}
+let body=r.v;
+if(mode==='text'&&src==='mail'&&d.practice){
+const ex=d.practice[r.i];node('small','邮件练习 · 修订示例 '+(r.i+1));body=ex.join('\n');button('朗读英文',()=>speak(ex[0]));const det=node('details','');node('summary','对照原稿',det);node('div',r.v,det,'copy')
+}
+if(mode==='text'&&src==='letters'){node('small','改写练习 · 原件第 '+(Math.floor(r.i/2)+1)+' 页');node('h3',r.v[0]);body=r.v[1]+'\n'+r.v[2];button('朗读英文',()=>speak(r.v[1]))}
+if(mode==='text'&&src==='essays'){node('h3',r.label);node('small','先列出写作目的、关键信息和希望对方采取的行动，再对照范文。')}
+if(mode==='text'&&src==='method'&&r.i===0)node('p','三大原则：先记大意并反复回顾、对比易混词、用熟悉的词联想生词。');
+const copy=node('div',body,container,'copy');
+if(mode==='text'){
+const noteKey=src+r.i;
+const toggle=button('收起原文，自己写',()=>{copy.hidden=!copy.hidden;toggle.textContent=copy.hidden?'显示原文对照':'收起原文，自己写'});
+let a=node('textarea','');a.placeholder='在这里仿写或做笔记，自动保存在本机';a.value=progress.notes[noteKey]||'';let count=node('small','');
+a.oninput=()=>{progress.notes[noteKey]=a.value;save();count.textContent='英文词数 '+(a.value.match(/[a-z]+(?:[’-][a-z]+)*/gi)||[]).length};a.oninput()
+}
+}
+}
+$('Tabs').onclick=e=>{if(e.target.dataset.mode)setup(e.target.dataset.mode)};
+$('Source').onchange=()=>{$('Query').value='';filter()};$('Query').oninput=filter;
+$('Jump').onchange=()=>{pos=+$('Jump').value;render()};
+$('Prev').onclick=()=>{pos--;render();dialog.scrollTop=0};$('Next').onclick=()=>{pos++;render();dialog.scrollTop=0};
+$('Close').onclick=()=>dialog.close();
+document.getElementById('openVantage').onclick=async()=>{
+dialog.showModal();if(d)return;
+$('Status').textContent='正在读取中级资料…';
+try{d=await useScans('vantage1')}catch{}
+if(!d){$('Status').textContent='请返回初级首页，展开「我的 BEC 资料」，选择包含初级和中级的学习包。';return}
+$('App').hidden=false;setup('study')
+}
 })();</script></body></html>
