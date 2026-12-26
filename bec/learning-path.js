@@ -129,11 +129,21 @@ function cardMatch(value,right,dir,isWord=false){
  if(isWord){const options=String(right).replace(/\b(?:n|v|adj|adv|pron|prep|conj|num|vt|vi)\.?\s*/gi,"").replace(/[（(][^）)]*[）)]/g,"").split(/[；;、，,\/\n]/).map(cardNorm).filter(Boolean);return options.includes(v)}
  return false;
 }
+
+const isDualCard=q=>["learn","phraseLearn","meaning","phraseMeaning","spell"].includes(q?.type);
+const strictText=q=>isDualCard(q)||["phraseDictation","translate"].includes(q?.type);
+function speechPassed(target,f){if(!f?.ok||!f.recognized)return false;const r=A.score(target,f.recognized);return r.words.length>0&&r.missed.length===0&&r.extras.length===0}
+function typedPassed(s,q,w){const dir=cardDirection(s,q,w),right=dir==="zh"?w.zh:w.en;return !!s.feedback?.ok&&cardMatch(s.feedback.value,right,dir,!q.phrase)}
+function dualPassed(s,q,w){return typedPassed(s,q,w)&&speechPassed(w.en,q.cardSpeech)}
+function noteMistake(s,t,q,w){s.retries++;if(q.phrase){const m=q.phrase.number?commonState(t):phraseState(t);s.phraseMissed??={};s.phraseMissed[q.phrase.id]=true;m.wrong[q.phrase.id]=(m.wrong[q.phrase.id]||0)+1;}else if(!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id){s.missed??={};s.missed[w.id]=true;t.wrong[w.id]=(t.wrong[w.id]||0)+1;}}
+function strictCardAnswer(s,t,q,w,value){const dir=cardDirection(s,q,w),right=dir==="zh"?w.zh:w.en,ok=cardMatch(value,right,dir,!q.phrase);s.attempts++;if(ok)s.correct++;else noteMistake(s,t,q,w);return s.feedback={ok,right,value}}
+function typedDiff(right,value,dir){if(dir!=="zh"){const r=A.score(right,value);const mismatch=r.words.filter(x=>x.status!=="matched").map(x=>x.word+(x.heard.length?"（输入："+x.heard.join(" ")+"）":"（遗漏）"));return [...mismatch,...r.extras.map(x=>"多输入："+x)]}const a=Array.from(cardNorm(right)),b=Array.from(cardNorm(value));let start=0,end=0;while(start<Math.min(a.length,b.length)&&a[start]===b[start])start++;while(end<Math.min(a.length,b.length)-start&&a[a.length-1-end]===b[b.length-1-end])end++;const exp=a.slice(start,a.length-end).join(""),got=b.slice(start,b.length-end).join("");return ["参考不同部分："+(exp||"无"),"你的不同部分："+(got||"漏写")]}
 function answer(s,t,q,w,value){
+ if(isDualCard(q))return strictCardAnswer(s,t,q,w,value);
  if(s.feedback)return s.feedback;
  const activeCard=["learn","phraseLearn","meaning","phraseMeaning","spell"].includes(q.type),dir=activeCard?cardDirection(s,q,w):null;const right=activeCard?(dir==="zh"?w.zh:w.en):q.phrase?(q.type==="phraseMeaning"?q.phrase.zh:q.phrase.en):questionAnswer(q,w),ok=activeCard?cardMatch(value,right,dir,!q.phrase):q.type==="phraseDictation"?A.score(right,value).value===100:same(value,right);
  s.attempts++;if(ok){s.correct++;if(s.review&&!q.phrase&&!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id&&t.wrong[w.id])t.wrong[w.id]--}
- else{if(q.phrase){const m=q.phrase.number?commonState(t):phraseState(t);s.phraseMissed??={};s.phraseMissed[q.phrase.id]=true;m.wrong[q.phrase.id]=(m.wrong[q.phrase.id]||0)+1;}else if(!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id){s.missed??={};s.missed[w.id]=true;t.wrong[w.id]=(t.wrong[w.id]||0)+1;}s.retries++;const repeat={...q,retry:true};if(activeCard){delete repeat.cardSpeech;delete repeat.draft;delete repeat.reveal;if(q.type==="learn"||q.type==="phraseLearn")repeat.direction=dir==="zh"?"en":dir==="en"?"zh":"listen"}s.queue.push(repeat)}
+ else{if(q.phrase){const m=q.phrase.number?commonState(t):phraseState(t);s.phraseMissed??={};s.phraseMissed[q.phrase.id]=true;m.wrong[q.phrase.id]=(m.wrong[q.phrase.id]||0)+1;}else if(!["dialogue","fill","translate","listenSentence"].includes(q.type)&&w?.id){s.missed??={};s.missed[w.id]=true;t.wrong[w.id]=(t.wrong[w.id]||0)+1;}s.retries++;const repeat={...q,retry:true};if(activeCard){delete repeat.cardSpeech;delete repeat.draft;delete repeat.reveal;if(q.type==="learn"||q.type==="phraseLearn")repeat.direction=dir==="zh"?"en":dir==="en"?"zh":"listen"}if(!strictText(q))s.queue.push(repeat)}
  return s.feedback={ok,right,value};
 }
 function finish(state,quick=false){
@@ -203,22 +213,22 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(w.zh&&!q.coach)add(B,"p",w.example?.[0]===q.target?w.example[1]:q.target===w.en?w.zh:"","lp-muted"); if(q.coach){const p=lookupPron?.(q.target)||{},c=A.coach(q.target,p.ipa);if(c.ipa)add(B,"p",c.ipa,"lp-ipa");add(B,"p",c.tip,"lp-muted")}
   let player=add(B,"div",undefined,"lp-play");btn(player,"🔊 示范发音",()=>play(q.target));btn(player,"慢速",()=>play(q.target,true));
   }
-  const feedback=getFeedback();
+  const feedback=getFeedback(),passed=speechPassed(q.target,feedback);
+  if(passed&&inline){add(B,"div","✓ 跟读通过 · 100% 识别匹配","lp-feedback lp-right");const check=btn(F,"✓ 跟读",()=>{},"lp-btn lp-card-mic lp-card-pass");check.disabled=true;return}
   if(feedback){
-   if(feedback.skipped)add(B,"div","已跳过本次语音评分。","lp-feedback lp-neutral");
-   else if(feedback.self)add(B,"div","已完成录音自评（未生成自动评分）。","lp-feedback lp-neutral");
+   if(feedback.skipped||feedback.self)add(B,"div","尚未自动识别通过，请重新跟读。","lp-feedback lp-neutral");
    else {
     const r=A.score(q.target,feedback.recognized||feedback.value);
     let card=add(B,"div",undefined,"lp-coach-summary");add(card,"strong",r.value+"% 识别匹配");add(card,"p","听到："+r.recognized,"lp-muted");
     if(r.extras.length)add(card,"small","额外识别："+r.extras.join(" "));
     let words=add(B,"div",undefined,"lp-coach-words"),detail=add(B,"div",undefined,"lp-coach-detail");
-    function showWord(item){detail.replaceChildren();let pron=lookupPron?.(item.word)||{},guide=A.coach(item.word,pron.ipa);add(detail,"h3",item.word);if(guide.ipa)add(detail,"p",guide.ipa,"lp-ipa");if(pron.zh)add(detail,"small",pron.zh);add(detail,"p",item.status==="matched"?"已识别匹配；仍可练习标准读法。":item.heard.length?"识别为 "+item.heard.join(" ")+"，建议重点练习。":"未识别到这个词，建议单独重读。");add(detail,"p",guide.tip);let buttons=add(detail,"div",undefined,"lp-play");btn(buttons,"🔊 正常",()=>play(item.word));btn(buttons,"慢速",()=>play(item.word,true));if(!inline)btn(detail,"单独跟读这个词",()=>{s.queue.splice(s.index+1,0,{type:"speak",id:q.id,target:item.word,coach:true});next()},"lp-btn lp-primary");}
+    function showWord(item){detail.replaceChildren();let pron=lookupPron?.(item.word)||{},guide=A.coach(item.word,pron.ipa);add(detail,"h3",item.word);if(guide.ipa)add(detail,"p",guide.ipa,"lp-ipa");if(pron.zh)add(detail,"small",pron.zh);add(detail,"p",item.status==="matched"?"已识别匹配；仍可练习标准读法。":item.heard.length?"识别为 "+item.heard.join(" ")+"，建议重点练习。":"未识别到这个词，建议单独重读。");add(detail,"p",guide.tip);let buttons=add(detail,"div",undefined,"lp-play");btn(buttons,"🔊 正常",()=>play(item.word));btn(buttons,"慢速",()=>play(item.word,true));}
     for(const item of r.words){let b=btn(words,item.word,()=>showWord(item),"lp-coach-chip "+(item.status==="matched"?"lp-matched":"lp-needs"));b.setAttribute("aria-label",item.word+(item.status==="matched"?" 已识别":" 需再练"))}
     add(B,"small","绿色＝识别匹配；橙色＝建议重练。点击单词学习音标和口型。","lp-muted");
     const first=r.words.find(x=>x.status!=="matched");if(first)showWord(first);
     add(B,"small","匹配率来自语音转文字，不是音素准确度。提示为标准读法和常见难点，不能确认实际哪一个音发错。","lp-muted");
    }
-   if(inline)btn(F,"🎙 再读",()=>{delete inline.parent.cardSpeech;save();renderQuestion()},"lp-btn lp-card-mic");else btn(F,"继续",next,"lp-btn lp-primary");return
+   if(passed){btn(F,"继续",next,"lp-btn lp-primary");return}add(B,"div","跟读尚未通过。请先听标记单词的示范，再重新读整题。","lp-feedback lp-wrong");
   }
   if(!inline)add(B,"p","点击麦克风后，优先设备本地识别。Safari / Chrome 在本地不可用时可能通过 Apple / Google 语音服务处理你主动录制的语音；本站不上传或保存录音。","lp-muted lp-privacy");
   const area=add(B,"div",undefined,inline?"lp-mic lp-inline-mic":"lp-mic"),result=add(area,"p",inline?"点击左侧麦克风练习英文发音。":"准备好后开始跟读。","lp-mic-text");
@@ -236,44 +246,42 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const stopTracks=()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}};
   micCleanup=()=>{alive=false;clear();try{recognition?.abort()}catch(_){}try{if(recorder&&recorder.state!=="inactive")recorder.stop()}catch(_){}stopTracks();if(url)URL.revokeObjectURL(url)};
   function accept(text){
-   if(!alive||getFeedback())return;
-   const r=A.score(q.target,text);const ok=r.missed.length===0&&r.extras.length===0;const track=state.tracks[s.track];track.pronunciation??={};for(const item of r.words){const k=key(item.word);if(item.status!=="matched"){const previous=track.pronunciation[k]||{count:0};track.pronunciation[k]={word:item.word,count:previous.count+1};}else if(q.coach&&track.pronunciation[k])delete track.pronunciation[k];}
-   if(inline){putFeedback({ok,right:q.target,value:text,score:r.value,recognized:r.recognized,missed:r.missed});save();renderQuestion();return}
-   s.attempts++;if(ok)s.correct++;else {if(q.phrase?.number){s.phraseMissed??={};s.phraseMissed[q.phrase.id]=true;const m=commonState(track);m.wrong[q.phrase.id]=(m.wrong[q.phrase.id]||0)+1;}if(!q.retry){s.retries++;s.queue.push({...q,retry:true})}}
+   if(!alive||speechPassed(q.target,getFeedback()))return;
+   const r=A.score(q.target,text);const ok=r.words.length>0&&r.missed.length===0&&r.extras.length===0;const track=state.tracks[s.track];track.pronunciation??={};for(const item of r.words){const k=key(item.word);if(item.status!=="matched"){const previous=track.pronunciation[k]||{count:0};track.pronunciation[k]={word:item.word,count:previous.count+1};}else if(q.coach&&track.pronunciation[k])delete track.pronunciation[k];}
+   s.attempts++;if(ok)s.correct++;else noteMistake(s,track,q,w);
    putFeedback({ok,right:q.target,value:text,score:r.value,recognized:r.recognized,missed:r.missed});save();renderQuestion();
   }
-  const start=btn(inline?F:area,inline?"🎙 跟读":recogCtor?"🎙 开始跟读评分":"当前浏览器不支持自动评分",()=>{
+  const start=btn(inline?F:area,inline?(feedback?"🎙 重读":"🎙 跟读"):recogCtor?(feedback?"🎙 重新跟读评分":"🎙 开始跟读评分"):"当前浏览器不支持自动评分",()=>{
    if(busy||!recogCtor||(!cloudAllowed&&!localReady))return;stop?.();setBusy(true);result.textContent="正在听，请清楚地读出英文…";
    try{
     if(inline){inline.parent.reveal=true;inline.showEnglish?.();}
     const r=recognition=new recogCtor();r.lang="en-GB";if(localReady){r.processLocally=true;if(r.processLocally!==true)throw Error("Local-only recognition unavailable")}else if(!cloudAllowed)throw Error("Remote recognition disabled");r.interimResults=false;r.continuous=false;r.maxAlternatives=3;
     r.onresult=e=>{if(!alive||recognition!==r)return;clear();const alternatives=Array.from(e.results[e.resultIndex||0]||[]).map(x=>x.transcript).filter(Boolean);if(!alternatives.length){result.textContent="没有识别到文字，请重新跟读。";setBusy(false);return}accept(alternatives[0])};
     r.onerror=e=>{if(!alive||recognition!==r)return;clear();result.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?"麦克风或语音识别未获授权，可使用本地录音。":e.error==="no-speech"?"没有听到声音，请再试一次。":"识别服务暂不可用，可使用本地录音自评。";setBusy(false)};
-    r.onend=()=>{if(!alive||recognition!==r)return;clear();if(busy&&!getFeedback()){result.textContent="未识别到完整内容，可重新跟读。";setBusy(false)}};
+    r.onend=()=>{if(!alive||recognition!==r)return;clear();if(busy&&!speechPassed(q.target,getFeedback())){result.textContent="未识别到完整内容，可重新跟读。";setBusy(false)}};
     r.start();timer=setTimeout(()=>{try{r.stop()}catch(_){}},15000)
    }catch(e){clear();result.textContent="无法启动语音评分，可使用本地录音。";setBusy(false)}
-  },inline?"lp-btn lp-card-mic":"lp-btn lp-primary");start.disabled=!recogCtor||!cloudAllowed;if(inline)start.hidden=start.disabled;if(localCapable)candidate.available({langs:["en-GB"],processLocally:true}).then(v=>{if(!alive)return;localReady=v==="available";start.disabled=busy||(!cloudAllowed&&!localReady);if(inline){start.hidden=start.disabled;if(localReady){area.append(local);local.textContent="本地录音自评"}}else if(localReady)start.textContent="🎙 开始本地跟读评分";else if(!cloudAllowed)start.textContent="当前设备不支持本地评分"}).catch(()=>{});
+  },inline?"lp-btn lp-card-mic":"lp-btn lp-primary");start.disabled=!recogCtor||!cloudAllowed;if(inline)start.hidden=start.disabled;if(localCapable)candidate.available({langs:["en-GB"],processLocally:true}).then(v=>{if(!alive)return;localReady=v==="available";start.disabled=busy||(!cloudAllowed&&!localReady);if(inline){start.hidden=start.disabled;if(localReady){area.append(local);local.textContent="本地录音自评"}}else if(localReady)start.textContent="🎙 开始本地跟读评分";else if(!cloudAllowed)start.textContent="当前设备不支持本地评分，请用 Safari 或 Chrome"}).catch(()=>{});
   const local=btn(inline&&start.disabled?F:area,inline&&start.disabled?"🎙 录音":"本地录音自评",async()=>{
    if(recording){try{recorder.stop()}catch(_){}return}
-   if(busy)return;if(!navigator.mediaDevices?.getUserMedia||!global.MediaRecorder){result.textContent="此浏览器无法录音，可听示范后跳过。";return}
+   if(busy)return;if(!navigator.mediaDevices?.getUserMedia||!global.MediaRecorder){result.textContent="此浏览器无法录音，请改用 Safari 或 Chrome。";return}
    setBusy(true);stop?.();if(inline){inline.parent.reveal=true;inline.showEnglish?.()}result.textContent="请允许使用麦克风…";
    try{
     const acquired=await navigator.mediaDevices.getUserMedia({audio:true});
     if(!alive){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;
     const chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
-    recorder.onstop=()=>{clear();stopTracks();if(!alive)return;recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);local.textContent=inline&&local.parentElement===F?"🎙 重录":"重新录音";if(!chunks.length){result.textContent="没有录到内容，请重试。";return}if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType||chunks[0].type}));recorded=true;result.replaceChildren();add(result,"span","录音完成，播放并与示范比较。");const a=add(result,"audio");a.controls=true;a.src=url;done.disabled=false;done.hidden=false;};
+    recorder.onstop=()=>{clear();stopTracks();if(!alive)return;recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);local.textContent=inline&&local.parentElement===F?"🎙 重录":"重新录音";if(!chunks.length){result.textContent="没有录到内容，请重试。";return}if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType||chunks[0].type}));recorded=true;result.replaceChildren();add(result,"span","录音完成，可试听纠正；本地录音不算通关，仍需自动识别通过。");const a=add(result,"audio");a.controls=true;a.src=url;};
     recorder.onerror=()=>{stopTracks();recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);result.textContent="录音失败，请重试。"};
     recorder.start();recording=true;local.disabled=false;local.textContent=inline&&local.parentElement===F?"■ 停止":"结束录音";result.textContent="正在录音，请朗读…";timer=setTimeout(()=>{if(recording&&recorder.state!=="inactive")recorder.stop()},15000)
    }catch(e){stopTracks();recording=false;setBusy(false);start.disabled=!recogCtor||(!cloudAllowed&&!localReady);result.textContent="麦克风权限或设备不可用。"}
   },inline&&start.disabled?"lp-btn lp-card-mic":"lp-btn");
-  const done=btn(area,"我已听录音并自评",()=>{if(recorded){putFeedback({self:true});save();renderQuestion()}},"lp-btn");done.disabled=true;if(inline)done.hidden=true;
-  if(!inline)btn(F,"暂时跳过",()=>{putFeedback({skipped:true});save();renderQuestion()},"lp-btn");
+  if(start.disabled)add(area,"small","当前浏览器暂不能自动评分。本地录音仅供练习，需使用支持语音识别的 Safari 或 Chrome 才能通关。","lp-muted");
  }
 
  function activeLearn(s,q,w){
-  const dir=cardDirection(s,q,w),feedback=s.feedback,track=state.tracks[s.track],isPhrase=!!q.phrase;
+  const dir=cardDirection(s,q,w),feedback=s.feedback,track=state.tracks[s.track],isPhrase=!!q.phrase,typedOK=typedPassed(s,q,w),spokenOK=speechPassed(w.en,q.cardSpeech),both=typedOK&&spokenOK;
   const heading=dir==="zh"?"看英文，输入中文":dir==="en"?"看中文，输入英文":"听英文，输入句子";
-  add(body,"h2",heading);
+  add(body,"h2",heading);const gates=add(body,"div",undefined,"lp-dual-gates");add(gates,"span",spokenOK?"✓ 跟读已通过":q.cardSpeech?"跟读需重练":"① 跟读待完成",spokenOK?"lp-gate-pass":"lp-gate-wait");add(gates,"span",typedOK?"✓ 翻译已通过":feedback?"翻译需重练":"② 翻译待完成",typedOK?"lp-gate-pass":"lp-gate-wait");
   const card=add(body,"div",undefined,"lp-flashcard lp-active-card"+(isPhrase?" lp-phrase-card":""));
   if(q.phrase?.theme)add(card,"small",q.phrase.theme,"lp-overline");
   const prompt=dir==="zh"?w.en:dir==="en"?w.zh:"听示范发音";
@@ -290,21 +298,20 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   }
   if(feedback||q.reveal)showReference();else {const reveal=btn(body,"查看学习参考",()=>{q.reveal=true;showReference();reveal.hidden=true},"lp-btn lp-reference-toggle");}
   const speech=add(body,"div",undefined,"lp-card-speech");
+
   if(feedback){
-   const panel=add(foot,"div",undefined,feedback.ok?"lp-feedback lp-right lp-bottom-feedback":"lp-feedback lp-wrong lp-bottom-feedback");
-   add(panel,"strong",feedback.ok?"✓ 答案匹配":"与参考答案不同");add(panel,"p","你的答案："+feedback.value);add(panel,"p","参考答案："+feedback.right);
-   if(!feedback.ok)add(panel,"small",dir==="zh"?"中文可能有其他正确译法，请与参考答案核对；稍后再练。":"稍后会再次练习。");
-   const row=add(foot,"div",undefined,"lp-card-answer-row"),mic=add(row,"div",undefined,"lp-card-mic-slot");speechQuestion(s,{...q,target:w.en},w,{parent:q,area:speech,mic,showEnglish:showReference});btn(row,"继续",next,"lp-btn lp-primary");
-   return
+   const panel=add(body,"div",undefined,typedOK?"lp-feedback lp-right lp-typed-feedback":"lp-feedback lp-wrong lp-typed-feedback");
+   add(panel,"strong",typedOK?"✓ 翻译通过":"翻译未通过，请重新输入");
+   if(!typedOK){add(panel,"p","你输入："+feedback.value);add(panel,"p","参考答案："+feedback.right);for(const item of typedDiff(feedback.right,feedback.value,dir))add(panel,"small",item);if(dir==="zh")add(panel,"small","当前以词库接受的译法为准，其他同义译法可能无法自动判定。")}
   }
   const row=add(foot,"div",undefined,"lp-card-answer-row"),mic=add(row,"div",undefined,"lp-card-mic-slot"),typing=add(row,"div",undefined,"lp-card-typing");
   const input=add(typing,isPhrase?"textarea":"input",undefined,"lp-input lp-card-input");if(!isPhrase)input.type="text";else input.rows=2;
-  input.placeholder=dir==="zh"?"输入中文意思":"输入英文";input.setAttribute("aria-label",input.placeholder);
-  input.lang=dir==="zh"?"zh-CN":"en";input.autocapitalize="none";input.autocomplete="off";input.spellcheck=false;input.value=q.draft||"";
-  const submit=btn(foot,"检查答案",()=>{if(!input.value.trim())return;answer(s,track,q,w,input.value);delete q.draft;save();renderQuestion()},"lp-btn lp-primary");
-  submit.disabled=!input.value.trim();input.oninput=()=>{q.draft=input.value;submit.disabled=!input.value.trim()};input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!submit.disabled){e.preventDefault();submit.click()}};
+  input.placeholder=dir==="zh"?"输入中文意思":"输入英文";input.setAttribute("aria-label",input.placeholder);input.lang=dir==="zh"?"zh-CN":"en";input.autocapitalize="none";input.autocomplete="off";input.spellcheck=false;input.value=typedOK?feedback.value:(q.draft||"");input.disabled=typedOK;
+  const submit=btn(foot,both?"继续下一题":typedOK?"等待跟读通过":"检查翻译",()=>{if(both){next();return}if(typedOK||!input.value.trim())return;strictCardAnswer(s,track,q,w,input.value);delete q.draft;save();renderQuestion()},"lp-btn lp-primary");
+  submit.disabled=!both&&(typedOK||!input.value.trim());input.oninput=()=>{q.draft=input.value;submit.disabled=!input.value.trim()};input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!submit.disabled){e.preventDefault();submit.click()}};
   speechQuestion(s,{...q,target:w.en},w,{parent:q,area:speech,mic,showEnglish:showReference});
-  add(speech,"small","按麦克风主动录音；自动识别仅使用原有授权服务，录音自评不上传。","lp-muted lp-card-privacy");
+  if(!spokenOK)add(speech,"small","按麦克风主动录音；自动识别仅使用原有授权服务。","lp-muted lp-card-privacy");
+  add(foot,"small",both?"本题两个项目均通过。":"跟读和翻译都通过后才能进入下一题。","lp-muted lp-gate-note");
  }
  function renderQuestion(){
   micCleanup?.();micCleanup=null;stop?.();sequence=[];body.replaceChildren();foot.replaceChildren();body.scrollTop=0;status.textContent="";
@@ -357,12 +364,12 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   }
   if(q.type==="listen"){add(body,"h2","听发音，选出对应英文");let a=add(body,"div",undefined,"lp-play");btn(a,"🔊 点我播放",()=>play(w.en),"lp-btn lp-primary");btn(a,"慢速",()=>play(w.en,true));let options=add(body,"div",undefined,"lp-options");for(const v of distractors(w,pool,"listen",seed)){let b=btn(options,v,()=>check(v),"lp-option");if(feedback){b.disabled=true;if(same(v,feedback.right))b.classList.add("lp-right");if(same(v,feedback.value)&&!feedback.ok)b.classList.add("lp-wrong")}}}
   if(q.type==="sentence"){add(body,"h2","按顺序组成商务句子");add(body,"p",w.example[1],"lp-meaning");let result=add(body,"div",undefined,"lp-tiles lp-selected"),tiles=add(body,"div",undefined,"lp-tiles");const words=w.example[0].trim().split(/\s+/).map((x,i)=>({x,i}));if(feedback)add(result,"p",feedback.value);else {let available=shuffled(words,seed);const update=()=>{result.replaceChildren();tiles.replaceChildren();for(const part of sequence)btn(result,part.x,()=>{sequence=sequence.filter(x=>x.i!==part.i);update()},"lp-tile");for(const part of available)if(!sequence.some(x=>x.i===part.i))btn(tiles,part.x,()=>{sequence.push(part);update()},"lp-tile")};update();btn(foot,"检查句子",()=>check(sequence.map(x=>x.x).join(" ")),"lp-btn lp-primary")}}
-  if(feedback){const panel=add(foot,"div",undefined,feedback.ok?"lp-feedback lp-right lp-bottom-feedback":"lp-feedback lp-wrong lp-bottom-feedback");add(panel,"strong",feedback.ok?"✓ 答对了！":"再试一次");add(panel,"p",feedback.ok?(q.phrase?q.phrase.zh:q.type==="meaning"?w.en:w.zh||feedback.right):"正确答案："+feedback.right);if(!feedback.ok)add(panel,"small","稍后会再次练习。");btn(foot,"继续",next,"lp-btn lp-primary")}
+  if(feedback){const panel=add(foot,"div",undefined,feedback.ok?"lp-feedback lp-right lp-bottom-feedback":"lp-feedback lp-wrong lp-bottom-feedback");add(panel,"strong",feedback.ok?"✓ 答对了！":"再试一次");add(panel,"p",feedback.ok?(q.phrase?q.phrase.zh:q.type==="meaning"?w.en:w.zh||feedback.right):"正确答案："+feedback.right);if(!feedback.ok)add(panel,"small",strictText(q)?"请在本题重新练习，直到正确。":"稍后会再次练习。");if(!feedback.ok&&strictText(q))btn(foot,"重新练习",()=>{s.feedback=null;save();renderQuestion()},"lp-btn lp-primary");else btn(foot,"继续",next,"lp-btn lp-primary")}
  }
- function next(){const s=session();s.index++;s.feedback=null;save();renderQuestion()}
+ function next(){const s=session(),q=s?.queue[s.index];if(!q)return;const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(isDualCard(q)&&!dualPassed(s,q,w)){status.textContent="跟读和翻译必须全部正确。";return}if(q.type==="speak"&&!speechPassed(q.target,s.feedback)){status.textContent="请重新跟读，直到识别通过。";return}if(strictText(q)&&!isDualCard(q)&&!s.feedback?.ok){status.textContent="请重新练习，直到答案正确。";return}s.index++;s.feedback=null;save();renderQuestion()}
  dialog.querySelector("#lpClose").onclick=()=>dialog.close();dialog.addEventListener("close",()=>{micCleanup?.();micCleanup=null;stop?.();quickMode=false;renderHome();});
  renderHome();
  return {show:open,practice:openQuick,select:(track)=>{state.selected=track;save();renderHome();open(false)}};
 }
-global.BECLearningPath={mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor,setCorpus,addReadings,addCommon900,commonState,cardDirection,cardMatch};
+global.BECLearningPath={mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor,setCorpus,addReadings,addCommon900,commonState,cardDirection,cardMatch,isDualCard,strictCardAnswer,typedPassed,speechPassed,dualPassed,typedDiff};
 })(typeof window!=="undefined"?window:globalThis);
