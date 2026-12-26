@@ -264,7 +264,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const normal=btn(controls,"🔊 正常朗读",()=>normal.dataset.playing?stopReading():play(text,false,[],normal));
   const slow=btn(controls,words.length>1?"逐词慢读":"慢速朗读",()=>{if(slow.dataset.playing){stopReading();return}if(strip)strip.hidden=false;play(text,true,chips,slow)});
   const strip=add(parent,"div",undefined,"word-strip");strip.hidden=hide||!words.length;
-  for(const word of words){const info=pronInfo(word),b=btn(strip,"",()=>play(word,true,[b]),"word-tile");chips.push(b);add(b,"strong",word);if(info.ipa)add(b,"span",info.ipa);if(info.zh)add(b,"small",info.zh);b.setAttribute("aria-label","听 "+word+" "+info.ipa)}
+  for(const [index,word] of words.entries()){const contextual=G?.explain?.(words,index),info=contextual?.ipa&&contextual?.zh?contextual:pronInfo(word),b=btn(strip,"",()=>play(word,true,[b]),"word-tile");chips.push(b);add(b,"strong",word);if(info.ipa)add(b,"span",info.ipa);if(info.zh)add(b,"small",info.zh);b.setAttribute("aria-label","听 "+word+" "+info.ipa)}
   return strip
  }
  function speechItem(q,w){
