@@ -1985,7 +1985,7 @@ if(sessionStorage.getItem('bec-open-middle')||new URLSearchParams(location.searc
  sessionStorage.removeItem('bec-open-middle');document.getElementById('openVantage').click();
 }
 })();</script><dialog id="lpDialog" aria-labelledby="lpTitle"><div class="lp-shell"><div class="lp-head"><button id="lpClose" type="button" aria-label="退出关卡">×</button><h2 id="lpTitle">BEC 闯关</h2></div><progress id="lpProgress" max="1" value="0" aria-label="本关进度"></progress><p id="lpStatus" role="status" aria-live="polite"></p><div id="lpBody"></div><footer id="lpFoot"></footer></div></dialog><script src="./advanced-practice.js?v=20261226-operaasr"></script><script src="./full-corpus.js?v=20261226-operaasr"></script>
-<script src="./local-asr.js?v=20261226-operaasr"></script><script src="./learning-path.js?v=20261226-wrongbank"></script><script>
+<script src="./local-asr.js?v=20261226-operaasr"></script><script src="./learning-path.js?v=20261226-skipwrong"></script><script>
 if(window.BECLearningPath){
  let common900Promise=null;
  function getCommon900(){
@@ -2009,7 +2009,7 @@ if(window.BECLearningPath){
  preliminary:async()=>{await pathCoreReady;const common900=await getCommon900();return BECTotalCorpus.pre({words:WORDS,pack:myPack,common900,core:pathCore,examplesFor,meaning,ipa:w=>window.BECGloss?.describe(w.w).ipa||w.ph||V11_IPA[w.w.toLowerCase()]||w.supplements?.business?.ph||"",labels:PDF_GROUPS,translation:window.BEC_TRANSLATION_DATA})},
  middle:async()=>BECTotalCorpus.mid(await useScans('vantage1')),
  readingAsset:async(asset)=>{if(asset.group==="pre"){const pages=await useScans(myPack?.scanKey||"current");return pages?.[asset.page]}const m=await useScans("vantage1");return m?.raw?.[asset.doc]?.[asset.page]},
- speak,stop:()=>becAudio?.stop(),record:w=>log(w.en,w.zh,'word',true),lookupPron:term=>{const gloss=window.BECGloss?.lookup(term);if(gloss?.ipa&&gloss.zh)return gloss;const w=INDEX.get(term.toLowerCase());return w?{ipa:w.ph||(typeof V11_IPA!=='undefined'?V11_IPA[w.w.toLowerCase()]:null)||w.supplements?.business?.ph||'',zh:meaning(w)}:{}},
+ speak,stop:()=>becAudio?.stop(),record:(w,ok=true)=>log(w.en,w.zh,'word',ok),lookupPron:term=>{const gloss=window.BECGloss?.lookup(term);if(gloss?.ipa&&gloss.zh)return gloss;const w=INDEX.get(term.toLowerCase());return w?{ipa:w.ph||(typeof V11_IPA!=='undefined'?V11_IPA[w.w.toLowerCase()]:null)||w.supplements?.business?.ph||'',zh:meaning(w)}:{}},
  activateMiddle:()=>document.getElementById('openVantage').click()
  });
  document.querySelectorAll("[data-lp-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.lpTab));
