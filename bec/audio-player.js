@@ -58,42 +58,48 @@
     return wave.replace('data:audio/x-wav;base64,','data:audio/wav;base64,');
    }catch(_){return null}
   }
-  function nativeSpeech(text,rate,token,report){
+  function nativeSpeech(text,rate,token,report,fallback){
+   const fail=()=>{if(token===serial){clearWatchdog();if(fallback)fallback();else tip(token,report)}};
    if(token!==serial)return;
    const tts=synth(),Utterance=browser.SpeechSynthesisUtterance;
-   if(!tts||!Utterance){tip(token,report);return}
+   if(!tts||!Utterance){fail();return}
    try{
     const u=new Utterance(text), voices=tts.getVoices?.()||[];
     const english=voices.filter(v=>/^en(?:[-_]|$)/i.test(v?.lang||""));
-    const voice=english.find(v=>v.localService&&/^en[-_]gb$/i.test(v.lang))||
-      english.find(v=>v.localService)||english.find(v=>/^en[-_]gb$/i.test(v.lang))||english[0];
+    const rank=v=>(/^en[-_]gb$/i.test(v.lang)?100:0)+(/natural|premium|enhanced|neural|google uk/i.test(v.name)?20:0)+(v.localService?5:0);
+    const voice=english.sort((a,b)=>rank(b)-rank(a))[0];
+    if(!voice&&voices.length&&fallback){fail();return}
     u.lang=voice?.lang||"en-GB";
     if(voice)u.voice=voice;
     u.rate=rate;
     utterance=u; // Retain the utterance until terminal callbacks.
     let started=false;
     u.onstart=()=>{if(utterance===u){started=true;clearWatchdog();report("playing",{source:"device"})}};
-    u.onend=()=>{if(utterance===u){utterance=null;clearWatchdog();if(started)report("ended",{source:"device"});else tip(token,report)}};
-    u.onerror=()=>{if(utterance===u){utterance=null;tip(token,report)}};
+    u.onend=()=>{if(utterance===u){utterance=null;clearWatchdog();if(started)report("ended",{source:"device"});else fail()}};
+    u.onerror=()=>{if(utterance===u){utterance=null;fail()}};
     later(()=>{
      if(token!==serial||utterance!==u||started)return;
-     stopNative();tip(token,report);
+     stopNative();fail();
     },3200);
     report("loading",{source:"device"});
     if(tts.paused)tts.resume();
     tts.speak(u);
-   }catch(_){stopNative();tip(token,report)}
+   }catch(_){stopNative();fail()}
   }
   function speak(value,slow=false,speed=0.82,options={}){
    const text=cleanText(value);
    if(!text)return;
-   const token=++serial,rate=slow?0.65:Math.min(1.5,Math.max(0.5,Number(speed)||0.82));
+   const token=++serial,rate=options?.preferVoice?(slow ? 0.78 : 0.94):slow?0.65:Math.min(1.5,Math.max(0.5,Number(speed)||0.82));
    const report=(status,detail={})=>{if(token===serial){try{options?.onStatus?.(status,detail)}catch(_){}}};
    clearWatchdog();clearMedia();stopNative();
    const key=keyFor(text), supplied=options?.media;
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
    const clips=callerMedia||browser.Audio?clipsFor(key):[];
-   let triedOffline=false;
+   let triedOffline=false,triedNative=false;
+   function preferVoice(index){
+    triedNative=true;
+    nativeSpeech(text,rate,token,report,()=>{report("retry",{source:"device"});tryClip(index)});
+   }
    function tryClip(index){
     if(token!==serial)return;
     let clip, cooldown;
@@ -104,13 +110,14 @@
      clip=null;
     }
     if(!clip){
+     if(!triedNative){preferVoice(index);return}
      // Generate WAV synchronously on the user's original click, independent of iOS voices.
      if(!triedOffline){
       triedOffline=true;
       const generated=offlineSpeech(text);
       if(generated){clip={slot:"offline",src:generated};cooldown="offline|"+key}
      }
-     if(!clip){nativeSpeech(text,rate,token,report);return}
+     if(!clip){tip(token,report);return}
     }
     const {slot,src}=clip;
     let resolved=false, verified=false, media=null;
@@ -155,7 +162,7 @@
      if(pending&&typeof pending.then==="function")pending.then(verifyProgress,fallback);
     }catch(error){fallback(error)}
    }
-   tryClip(0);
+   if(options?.preferVoice&&!callerMedia)preferVoice(0);else tryClip(0);
   }
   function stop(){serial++;clearWatchdog();clearMedia();stopNative()}
   try{synth()?.getVoices?.()}catch(_){} // Warm the OS voice catalog without speaking.
