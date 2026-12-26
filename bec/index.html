@@ -19,8 +19,8 @@ main{max-width:1110px;margin:auto;padding:25px 18px 70px}.view{display:none}.vie
 #levels{margin:0 0 14px}#levels .levelrow{display:flex;gap:6px;background:#e4edf5;padding:5px;border-radius:17px;align-items:center}#levels .levelrow>*{flex:1;text-align:center;padding:11px 3px;font-size:15px;font-weight:700;border-radius:13px}#levels .levelrow b{background:white;box-shadow:0 2px 6px #19345312}#levels .levelrow button{background:none;color:#086453;border:none}#levels details{background:white;border:1px solid #dce6ed;border-radius:15px;margin-top:10px;padding:15px}#levels summary{cursor:pointer;font-size:15px;font-weight:700}#levels ol{padding-left:24px}#levels li{padding:6px 0;line-height:1.65}#levels li::marker{color:#3876a7;font-weight:bold}#levels li b{display:block}
 </style><div class="levelrow"><b>初级 · Preliminary</b><button id="openVantage">中级 · Vantage →</button></div>
 <details><summary>初级 · 十招记词</summary><p class="helper">用一份报价单练习今天的词。每次选一招，做完再换。</p><ol><li><b>Connect · 串起来</b>按业务顺序串起 quote 报价、order 订单、invoice 发票、payment 付款。</li><li><b>Write · 写一句</b>用 invoice 造句。Please send me the invoice. 请把发票发给我。</li><li><b>Draw · 画出来</b>画一个信封和回形针，旁边写 attachment（附件）。</li><li><b>Act · 演一遍</b>想象你正在递交合同，边做动作边说 Please sign here. 请在这里签字。</li><li><b>Create · 做词卡</b>正面写 payment，背面写“付款”和 payment terms（付款条件）。每周加新卡，也翻旧卡。</li><li><b>Associate · 用颜色联想</b>把已付款 paid 标绿，逾期 overdue 标红。看到颜色先试着说英文。</li><li><b>Listen · 听相近的声音</b>对比 pay 和 payment。先听共同的 pay，再听后面的音节。</li><li><b>Choose · 选常用词</b>从今天的工作中挑三个你会用到的词，比如报价、税率和续约。</li><li><b>Limit · 限定数量</b>每天先学 10～15 个新词。昨天的词还不熟，就先复习。</li><li><b>Observe · 回到原文找词</b>读邮件时圈出学过的词，看看 due 在 Payment is due on Friday. 里怎样表示付款到期。</li></ol><small>根据《10招速增你的BEC词汇量》整理，示例为商务场景练习。</small></details></div><details class="panel" id="myBec"><summary style="cursor:pointer;font-weight:700">我的 BEC 资料 · 初级  <span id="packTitle">导入学习包</span></summary>
-<p class="helper">在此导入初中级合并包（JSON），仅保存在本浏览器。原有词单与学习进度保留。</p>
-<input type="file" id="packFile" accept=".json,application/json" style="max-width:100%"><p id="packMsg" role="status"></p>
+<p class="helper">专属链接会自动加载初中级资料。学习进度保存在当前浏览器中。</p>
+<details><summary>手动导入备用学习包</summary><input type="file" id="packFile" accept=".json,application/json" style="max-width:100%"></details><p id="packMsg" role="status"></p>
 <div id="packBody" hidden>
 <p class="helper">在每日学习和词库的来源菜单里可选剑桥词表、口语词汇、商务话题。复习句来自原稿，可能有语病。</p>
 <select id="packMode" aria-label="练习类型"><option value="phrases">常用语 · 跟读练习</option><option value="review">词汇复习 · 英文听写</option><option value="scans">常用语 · 扫描原页</option></select>
@@ -1709,26 +1709,72 @@ fetch("./core-vocabulary-150.json?v=20261120").then(r=>{if(!r.ok)throw Error(r.s
 }
 </script><script>(()=>{
 const el=k=>document.getElementById('pack'+k);
-el('File').onchange=async e=>{
-const f=e.target.files[0];if(!f)return;
-try{
-if(f.size>15000000)throw Error();
-const p=validatePack(JSON.parse(await f.text()));
+async function installPack(p,version='',key=null){
 if(!Array.isArray(p.scans)||!p.scans.length||!p.scans.every(x=>typeof x==='string'&&/^iVBOR[\w+/=]+$/.test(x)))throw Error();
 el('Msg').textContent='正在保存到本机…';
 p.scanKey='current';p.pages=p.scans.length;
 if(p.middle){
 const m=p.middle;
 if(!Array.isArray(m.cards)||!m.cards.length||!m.cards.every(w=>typeof w.t==='string'&&Array.isArray(w.defs)&&Array.isArray(w.refs)&&w.refs.every(Array.isArray)&&Array.isArray(w.info))||!['letters','essays','pairs','mail','practice','raw'].every(k=>Array.isArray(m[k])&&m[k].length)||m.raw.length!==10||!m.raw.every(Array.isArray)||m.practice.length!==m.mail.length)throw Error();
-await useScans('vantage1',m);delete p.middle;
-}
-await useScans(p.scanKey,p.scans);delete p.scans;
+delete p.middle;
+const scans=p.scans;delete p.scans;
+if(version)p.edition=version;
+await new Promise((resolve,reject)=>{
+const db=indexedDB.open('bec-private-pages',1);
+db.onupgradeneeded=()=>db.result.createObjectStore('pages');
+db.onerror=()=>reject(db.error);
+db.onsuccess=()=>{
+const tx=db.result.transaction('pages','readwrite'),store=tx.objectStore('pages');
+tx.oncomplete=()=>{db.result.close();resolve()};
+tx.onabort=()=>{db.result.close();reject(tx.error)};
+try{store.put(scans,p.scanKey);store.put(m,'vantage1');if(key)store.put(key,'access');else store.delete('access')}catch(e){tx.abort();reject(e)}
+};
+});
+}else{await useScans(p.scanKey,p.scans);delete p.scans;}
 localStorage.setItem(packKey,JSON.stringify(p));sessionStorage.setItem(packKey,'yes');location.reload();
+}
+async function syncPack(){
+const version='20261226a';
+const token=/^#study=([\w-]{43})$/.exec(location.hash)?.[1];
+if(token)history.replaceState(null,'',location.pathname+location.search);
+if(myPack?.edition===version)return;
+if(!token&&!myPack?.edition)return;
+const panel=document.getElementById('myBec');
+panel.open=true;
+const notice=document.createElement('div');
+notice.setAttribute('role','status');
+notice.style.cssText='position:fixed;z-index:99999;top:calc(12px + env(safe-area-inset-top));left:5%;width:90%;box-sizing:border-box;background:#143d42;color:white;border-radius:14px;padding:15px;text-align:center';
+document.body.append(notice);
+el('File').disabled=true;
+async function run(){
+try{
+notice.textContent='正在加载 BEC 初级和中级资料，请稍候…';
+const key=token?await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']):await useScans('access');
+if(!key)throw Error();
+const res=await fetch('./data/levels-'+version+'.bin');
+if(!res.ok)throw Error();
+const buf=new Uint8Array(await res.arrayBuffer());
+const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.subarray(0,12)},key,buf.subarray(12));
+await installPack(validatePack(JSON.parse(new TextDecoder().decode(clear))),version,key);
+}catch{
+notice.textContent='资料加载失败，请检查网络，或用专属链接在普通浏览器中重新打开。 ';
+for(const [label,action] of [['重试',run],['关闭',()=>notice.remove()]]){const b=document.createElement('button');b.textContent=label;b.onclick=action;notice.append(b)}
+}finally{el('File').disabled=false}
+}
+await run();
+}
+syncPack();
+el('File').onchange=async e=>{
+const f=e.target.files[0];if(!f)return;
+try{
+if(f.size>15000000)throw Error();
+const p=validatePack(JSON.parse(await f.text()));
+await installPack(p);
 }catch{el('Msg').textContent='导入失败，请确认选择了完整的 JSON 学习包，并允许浏览器保存数据。';e.target.value=''}
 };
 if(!myPack)return;
 if(sessionStorage.getItem(packKey)){document.getElementById('myBec').open=true;sessionStorage.removeItem(packKey)}
-el('Body').hidden=false;
+el('Body').hidden=false;if(myPack.edition)el('Msg').textContent='初级和中级资料已加载，可直接学习。';
 el('Title').textContent=new Set([...myPack.cam,...myPack.oral,...myPack.topic].map(r=>wordKey(r.term))).size+' 个词和短语';
 let mode,idx,n,hidden=false,pages;
 function show(step=0){
