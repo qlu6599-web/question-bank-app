@@ -23,6 +23,7 @@ function contextCatalog(track){
   const ex=w.example,sourceExample=Array.isArray(ex)&&contextZh({zh:ex[1]})&&simpleTokens(ex[0]).length>=2&&simpleTokens(ex[0]).some(x=>key(x)===w.id)?{en:ex[0],zh:ex[1]}:null,p=sourceExample||phraseIndex.get(w.id);
   let r;
   if(p){wordContexts++;r={focus:w.id,en:p.en,zh:p.zh,meaning:w.zh,source:w.source,blank:w.id}}
+  else if(simpleTokens(w.en).length>1){r={focus:w.id,en:w.en,zh:w.zh,meaning:w.zh,source:w.source,blank:pickBlank(w.en),standalonePhrase:true}}
   else{isolated++;r={focus:w.id,en:w.en,zh:w.zh,meaning:w.zh,source:w.source,blank:pickBlank(w.en),isolated:true}}
   (contextBasic.has(w.id)?basics:extra).push(r);
  }
@@ -33,7 +34,7 @@ function contextCatalog(track){
  groupRows(bilingual.map(p=>rowsOf(p,"phrase:"+phraseKey(p.en))),"BEC 原资料短语与句型","phrases");
  groupRows(numbered.filter(contextZh).map(p=>rowsOf(p,"900:"+p.number)),"900句 · 原文跟读与翻译","common900");
  groupRows(basics,"基础词汇补全","words");
- const report={stages,words:pool.length,wordContexts,isolated,phrases:phrases.length,translatedPhrases:phrases.filter(contextZh).length,missingPhraseZh:phrases.filter(p=>!contextZh(p)).length,missingWords:corpus.pending?.length||0,numbered:numbered.length,numberedReady:numbered.filter(contextZh).length,readings:corpus.readings?.length||0};
+ const report={stages,words:pool.length,wordContexts,isolated,standalonePhrases:pool.length-wordContexts-isolated,phrases:phrases.length,translatedPhrases:phrases.filter(contextZh).length,missingPhraseZh:phrases.filter(p=>!contextZh(p)).length,missingWords:corpus.pending?.length||0,numbered:numbered.length,numberedReady:numbered.filter(contextZh).length,readings:corpus.readings?.length||0};
  contextCatalogs[track]=report;return report;
 }
 function contextData(track,t){
@@ -341,7 +342,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  global.BECCloudSpeech?.settings(host);
  if(corpus&&G){
   const audit=contextCatalog(state.selected),coverage=add(host,"details",undefined,"lp-corpus-settings");add(coverage,"summary","七种题型 · 资料覆盖核查");
-  add(coverage,"p","资料词汇 "+audit.words.toLocaleString()+" / "+audit.words.toLocaleString()+" 已纳入七题循环（"+audit.wordContexts+" 有商务搭配或例句，"+audit.isolated+" 暂无可靠搭配，独立练习）。");
+  add(coverage,"p","资料词汇 "+audit.words.toLocaleString()+" / "+audit.words.toLocaleString()+" 已纳入七题循环（"+audit.wordContexts+" 有商务搭配或例句，"+audit.standalonePhrases+" 条直接练原词组，"+audit.isolated+" 暂无可靠搭配，独立练习）。");
   add(coverage,"p","双语短语与句型 "+audit.translatedPhrases.toLocaleString()+" / "+audit.phrases.toLocaleString()+" 已纳入七题循环；"+audit.missingPhraseZh+" 条缺可靠中文，仍保留在短语专项。");
   if(audit.numbered)add(coverage,"p","900句："+audit.numberedReady+" / "+audit.numbered+" 已整理句子纳入七题循环；原资料缺失编号不伪造。");
   if(audit.missingWords)add(coverage,"p",audit.missingWords+" 条原词缺中文释义，暂待补全，未计算作七题覆盖。");
@@ -646,6 +647,9 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const mode=btn(area,"切换识别方式",()=>{if(busy||recording||preparing)return;preferOffline=!offlineMode();result.textContent=preferOffline?"点击麦克风启用本地AI评分。":"已切换系统语音识别。";updateButtons()},"lp-btn");
   const hint=add(area,"small","","lp-muted lp-asr-hint");
   const C=global.BECCloudSpeech;
+  if(!C?.ready()&&inline&&q.type==="becSpeak"&&global.BecAzureSpeech?.valid(q.target)){
+   btn(area,"打开私密跟读评测 ↗",()=>{stopReading();global.BecAzureSpeech.portal(q.target)});add(area,"small","在新页核对原文后评测，分数不会自动带回。也可在本页打字。","lp-muted");
+  }
   if(C?.ready()&&inline&&/^bec(Speak|Recall)$/.test(q.type)){
    const assessButton=btn(area,"腾讯逐词评测",async()=>{
     if(!alive||recording||preparing||(busy&&!cloudMic))return;
@@ -730,7 +734,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  }
 
  function holdMeaning(b,panel,value,tap=null){
-  let timer=null,held=false;const clear=()=>{clearTimeout(timer);timer=null};
+  b.style.webkitTouchCallout="none";b.style.webkitUserSelect="none";b.style.userSelect="none";b.style.touchAction="manipulation";let timer=null,held=false;const clear=()=>{clearTimeout(timer);timer=null};
   const show=()=>{panel.textContent=value;panel.hidden=false;held=true;panel.scrollIntoView?.({block:"nearest"})};
   let x=0,y=0;const begin=e=>{held=false;clear();x=e.clientX??0;y=e.clientY??0;timer=setTimeout(show,450)};
    const move=e=>{if(Math.hypot((e.clientX??x)-x,(e.clientY??y)-y)>12)clear()};
@@ -815,7 +819,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   }else if(kind==="becTranslate"){vocabLine(card,r.en,panel,{zh:r.zh});audioControls(card,r.en)}
   else if(kind==="becDialogue"){
    const dialoguePrompts={appointment:["How can we meet the client?","我们怎样才能见到客户？"],meeting:["What is on your schedule?","你的日程上有什么安排？"],agenda:["How can we prepare for the meeting?","如何准备会议？"],schedule:["What should we check before the meeting?","会议前应该核对什么？"],email:["How should we respond?","我们应该怎么回复？"],attachment:["How can I read the file?","我怎样才能查看文件？"],quotation:["How can we find out the price?","怎样才能了解价格？"],price:["What should we ask the supplier to confirm?","应请供应商确认什么？"],discount:["How can we make the offer more attractive?","如何使报价更有吸引力？"],order:["What should we do after choosing the product?","选好产品后该怎么做？"],contract:["What do we need to do to complete the deal?","怎样正式确认交易？"],invoice:["The customer needs a billing document. What should we do?","客户需要开票文件。我们应该做什么？"],payment:["What is the next step after invoicing?","开票后下一步是什么？"],deposit:["How do we secure the order?","怎样确认并保留订单？"],balance:["What should we do after paying the deposit?","付定金之后该做什么？"],delivery:["The order is ready. What next?","订单已准备好，接下来做什么？"],complaint:["A customer is unhappy. What should we do?","客户不满意，我们该做什么？"],profit:["What is the financial goal?","财务目标是什么？"]};
-   const [prompt,promptZh]=dialoguePrompts[r.focus]||(/^(?:a |an |the |early |effective |market |brand )/i.test(r.en)?["What is the topic?","主题是什么？"]:["What should we do next?","接下来应该做什么？"]);
+   const [prompt,promptZh]=dialoguePrompts[r.focus]||(r.isolated?["Which English term should I use here?","这里我应该用哪个英文词？"]:r.number<=434&&r.number>=329?["What should I say on the phone?","电话里我该怎么说？"]:r.number>=811&&r.number<=855?["How should we word this in the contract?","合同里这句话该怎么写？"]:r.number>=860?["What should we tell the shipping team?","该怎样向发货团队说明？"]:["How would you put this in English?","你会怎样用英语表达这句话？"]);
    add(card,"small","同事","lp-overline");vocabLine(card,prompt,panel,{zh:promptZh});audioControls(card,prompt);
    add(card,"small","你的答复","lp-overline");add(card,"div","请表达："+r.zh,"lp-meaning")
   }else if(kind==="becListen"){add(card,"div","▂ ▅ ▃ ▇ ▅ ▂ ▆ ▃","lp-sound-wave");audioControls(card,r.en,true);if(complete)vocabLine(card,r.en,panel,{zh:r.zh});else btn(card,"听力不可用？改做文字题",()=>{q.type="becDialogue";q.inputMode="manual";save();renderQuestion()},"lp-mode-toggle")}
