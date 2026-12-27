@@ -99,7 +99,7 @@
    const requestedKey=options?.clipKey;
    const key=typeof requestedKey==="string"&&(requestedKey.startsWith("bec-slow:")||requestedKey.startsWith("bec-guide:"))&&browser.BEC_CONTEXT_AUDIO?.[requestedKey]?requestedKey:keyFor(text), supplied=options?.media;
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
-   const configured=callerMedia||browser.Audio?clipsFor(key):[];const clips=options.forceFallback?[]:configured;
+   const configured=callerMedia||browser.Audio?clipsFor(key):[];const azureClip=validClip(typeof options.azureClip==="string"?"data:audio/mpeg;base64,"+options.azureClip:null);const clips=options.forceFallback?[]:(azureClip?[{slot:"azure",src:azureClip},...configured]:configured);
    let triedOffline=false,triedNative=false;
    const ios=/iPad|iPhone|iPod/i.test(browser.navigator?.userAgent||"")||(/Mac/i.test(browser.navigator?.platform||"")&&browser.navigator?.maxTouchPoints>1);
    const localFirst=!!options.preferLocal||!!options.forceFallback||ios;
@@ -154,7 +154,7 @@
      const sameSource=media.src===src;
      if(!sameSource)media.src=src;
      else try{media.currentTime=0}catch(_){}
-     media.playbackRate=rate;
+     media.playbackRate=slot==="azure"?1:rate;
      media.onplaying=verifyProgress;
      media.ontimeupdate=verifyProgress;
      media.onerror=()=>{if(active()&&(!media.currentSrc||media.currentSrc===src))fallback(media.error)};

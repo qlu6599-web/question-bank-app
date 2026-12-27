@@ -463,6 +463,14 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  function play(text,slow=false,chips=[],control=null,backup=false,teach=false){
   stopReading();const id=playId,parts=slow?partsOf(text):[G?.clean(text)||text];if(!parts.length)parts.push(text);
   if(control){const old=control.textContent;control.textContent="■ 停止";control.dataset.playing="1";resetPlayer=()=>{control.textContent=old;delete control.dataset.playing}}
+  // The prerecorded Microsoft MP3 is played inside the same trusted tap.
+  const az=global.BecAzureSpeech,azMode=slow?(parts.length>1?"words":"slow"):"normal";
+  const azClip=!backup&&!teach&&az?.clip(text,az.voice(),azMode);
+  if(azClip){status.textContent="英式标准朗读";speak(text,false,{azureClip:azClip,onStatus:(v,d)=>{
+    if(id!==playId)return;
+    if(v==="playing")status.textContent=d?.source==="azure"?"正在播放英式标准朗读":"正在使用备用朗读";
+    if(v==="ended"||v==="failed"){stopReading();if(v==="failed")status.textContent="未能播放，请检查音量。"}
+   }});return;}
   // A single prerecorded clip with gaps avoids delayed autoplay restrictions on iPhone.
   const guided=teach&&teachingClip(text),directKey=guided||(slow&&parts.length>1&&phraseClip(text));
   if(directKey){
@@ -496,11 +504,35 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   }
   step(0)
  }
+ function azureControls(parent,text,hidden=false){
+  const az=global.BecAzureSpeech;if(!az||!az.valid(text))return false;
+  if(!az.has(text)){
+   if(!hidden)btn(parent,"英式男女声 · 云端",()=>{stopReading();if(!az.portal(text))status.textContent="此内容不支持英式云端朗读。"},"lp-btn");
+   return false;
+  }
+  const wrap=add(parent,"div",undefined,"lp-play lp-azure-controls");
+  const select=add(wrap,"select");select.setAttribute("aria-label","英式朗读声音");for(const [v,label] of [["female","Sonia 女声"],["male","Ryan 男声"]]){const o=add(select,"option",label);o.value=v;o.selected=v===az.voice()}
+  const note=add(wrap,"small","英式 MP3 · 手机电脑一致","lp-muted");const buttons=[];
+  function prepare(){
+   const v=select.value;az.setVoice(v);
+   for(const x of buttons){x.b.disabled=true;x.b.textContent=x.label+"（加载）";az.prepare(text,v,x.mode).then(raw=>{if(select.value!==v)return;x.b.disabled=!raw;x.b.textContent=x.label;if(!raw)note.textContent="音频未载入，请使用备用朗读。"}).catch(()=>{if(select.value===v){x.b.textContent=x.label;note.textContent="音频未载入，请使用备用朗读。"}});}
+  }
+  for(const [mode,label] of [["normal","🔊 正常读"],["slow","慢速读"],["words","逐词＋整读"]]){
+   const b=btn(wrap,label,()=>{
+    if(b.dataset.playing){stopReading();return}
+    const raw=az.clip(text,select.value,mode);if(!raw){note.textContent="音频未载入，请稍后重试。";return}
+    stopReading();const id=playId,old=b.textContent;b.dataset.playing="1";b.textContent="■ 停止";resetPlayer=()=>{b.textContent=old;delete b.dataset.playing};
+    status.textContent="正在播放英式朗读";speak(text,false,{azureClip:raw,onStatus:(v,d)=>{if(id!==playId)return;if(v==="playing")status.textContent=d?.source==="azure"?"正在播放英式朗读":"正在使用备用朗读";if(v==="ended"||v==="failed"){stopReading();if(v==="failed")status.textContent="播放失败，请检查媒体音量。"}}});
+   });buttons.push({b,label,mode});
+  }
+  select.onchange=()=>{stopReading();prepare()};prepare();return true
+ }
  function reader(parent,text,hide=false){
   const controls=add(parent,"div",undefined,"lp-play"),words=partsOf(text),chips=[];
   const normal=btn(controls,"🔊 正常朗读",()=>normal.dataset.playing?stopReading():play(text,false,[],normal));
   const slow=btn(controls,words.length>1?(phraseClip(text)?"逐词慢读＋整句":"逐词慢读"):(teachingClip(text)?"音节拆读＋整词":"慢速朗读"),()=>{if(slow.dataset.playing){stopReading();return}if(strip&&!hide)strip.hidden=false;if(words.length===1)showSyllables(guidePanel,text);play(text,true,chips,slow,false,words.length===1)});
   btn(controls,"备用朗读",()=>play(text,false,[],null,true));
+  azureControls(parent,text,hide);
   const strip=add(parent,"div",undefined,"word-strip");strip.hidden=hide||!words.length;const guidePanel=add(parent,"div",undefined,"lp-teach-box");guidePanel.hidden=true;const glossPanel=add(parent,"div",undefined,"lp-context-meaning");glossPanel.hidden=true;
   for(const [index,word] of words.entries()){const contextual=G?.explain?.(words,index),info=contextual?.ipa&&contextual?.zh?contextual:pronInfo(word),b=btn(strip,"",()=>{showSyllables(guidePanel,word);play(word,true,[b],null,false,true)},"word-tile");chips.push(b);add(b,"strong",word);if(info.ipa)add(b,"span",info.ipa);if(info.zh)add(b,"small",info.zh);holdMeaning(b,glossPanel,word+" "+info.ipa+" · "+info.zh,()=>{showSyllables(guidePanel,word);play(word,false,[b])});b.setAttribute("aria-label","点击发音，长按查词义 "+word+" "+info.ipa)}
   return strip
@@ -602,6 +634,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const start=btn(inline?F:area,readyLabel(),()=>{if(offlineMode())useOffline();else useNative()},inline?"lp-btn lp-card-mic":"lp-btn lp-primary");
   const mode=btn(area,"切换识别方式",()=>{if(busy||recording||preparing)return;preferOffline=!offlineMode();result.textContent=preferOffline?"点击麦克风启用本地AI评分。":"已切换系统语音识别。";updateButtons()},"lp-btn");
   const hint=add(area,"small","","lp-muted lp-asr-hint");
+  add(area,"small","腾讯发音评测正在处理服务授权，暂时保留原跟读识别。","lp-muted");
   if(!nativeReady()&&!offlineSupported())result.textContent="当前设备无法录音，直接打字即可。";
   updateButtons();
   if(localCapable)candidate.available({langs:["en-GB"],processLocally:true}).then(v=>{if(!alive)return;localReady=v==="available";if(localReady&&!global.BECLocalSpeech?.ready()&&!busy&&!preparing)preferOffline=false;updateButtons()}).catch(()=>{});
@@ -686,6 +719,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  function vocabLine(parent,text,panel,options={}){
   const line=add(parent,"div",undefined,"lp-vocab-line"),parts=partsOf(text);
   for(const [i,tok] of parts.entries()){
+   const az=global.BecAzureSpeech;if(az?.has(tok))az.prepare(tok,az.voice(),"normal").catch(()=>{});
    if(options.blank&&key(tok)===key(options.blank)){add(line,"strong","_____","lp-context-blank");continue}
    const p=G?.explain?.(parts,i),info=p?.ipa&&p.zh?p:pronInfo(tok),b=btn(line,tok,()=>{},"lp-context-token");
    holdMeaning(b,panel,tok+" "+(info.ipa||"")+(info.zh?" · "+info.zh:""),()=>{options.onTap?.();play(tok,false)});
@@ -693,8 +727,9 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(!options.blank&&parts.length>1&&options.zh){const hint=btn(parent,"长按或点击查看短语释义",()=>{},"lp-context-hint");holdMeaning(hint,panel,options.zh)}
   return line;
  }
- function audioControls(parent,text){
+ function audioControls(parent,text,hidden=false){
   const controls=add(parent,"div",undefined,"lp-play lp-seven-audio");
+  if(azureControls(controls,text,hidden)){btn(controls,"备用朗读",()=>play(text,false,[],null,true));return}
   const normal=btn(controls,"🔊 正常朗读",()=>normal.dataset.playing?stopReading():play(text,false,[],normal));
   const slow=btn(controls,"逐词慢读",()=>slow.dataset.playing?stopReading():play(text,true,[],slow));
   btn(controls,"备用朗读",()=>play(text,false,[],null,true));
@@ -751,7 +786,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
    const [prompt,promptZh]=dialoguePrompts[r.focus]||(/^(?:a |an |the |early |effective |market |brand )/i.test(r.en)?["What is the topic?","主题是什么？"]:["What should we do next?","接下来应该做什么？"]);
    add(card,"small","同事","lp-overline");vocabLine(card,prompt,panel,{zh:promptZh});audioControls(card,prompt);
    add(card,"small","你的答复","lp-overline");add(card,"div","请表达："+r.zh,"lp-meaning")
-  }else if(kind==="becListen"){add(card,"div","▂ ▅ ▃ ▇ ▅ ▂ ▆ ▃","lp-sound-wave");audioControls(card,r.en);if(complete)vocabLine(card,r.en,panel,{zh:r.zh});else btn(card,"听力不可用？改做文字题",()=>{q.type="becDialogue";q.inputMode="manual";save();renderQuestion()},"lp-mode-toggle")}
+  }else if(kind==="becListen"){add(card,"div","▂ ▅ ▃ ▇ ▅ ▂ ▆ ▃","lp-sound-wave");audioControls(card,r.en,true);if(complete)vocabLine(card,r.en,panel,{zh:r.zh});else btn(card,"听力不可用？改做文字题",()=>{q.type="becDialogue";q.inputMode="manual";save();renderQuestion()},"lp-mode-toggle")}
   function check(value){if(!String(value||"").trim())return;const ok=practiceMatch(value,target,zhAnswer);s.attempts++;if(ok)s.correct++;else noteMistake(s,t,q,w);s.feedback={ok,right:target,value};delete q.draft;save();renderQuestion()}
   if(complete){
    const result=add(body,"div",undefined,feedback.ok?"lp-feedback lp-right":"lp-feedback lp-wrong");result.setAttribute("role","alert");
@@ -845,7 +880,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(kind==="fill"){vocabLine(card,english,panel,{blank:!f?q.right:null});add(card,"p",q.translation||"")}
   else if(kind==="dialogue"){vocabLine(card,english,panel,{zh:q.turn[1]});audioControls(card,english)}
   else if(zh){vocabLine(card,english,panel);audioControls(card,english)}
-  else if(listen){audioControls(card,english);if(f)vocabLine(card,english,panel)}
+  else if(listen){audioControls(card,english,true);if(f)vocabLine(card,english,panel)}
   else{add(card,"div",kind==="sentence"?w.example[1]:w.zh,"lp-meaning");if(f)vocabLine(card,english,panel)}
   function check(value){if(!String(value).trim())return;const ok=practiceMatch(value,target,zh);s.attempts++;if(ok)s.correct++;else noteMistake(s,t,q,w);s.feedback={ok,right:target,value};delete q.draft;save();renderQuestion()}
   if(f){const p=add(body,"div",undefined,f.ok?"lp-feedback lp-right":"lp-feedback lp-wrong");add(p,"strong",f.ok?"✓ 答对了！":"再试一次");if(!f.ok){add(p,"p","你的答案 "+f.value);add(p,"small","正确答案")};if(zh)add(p,"p",target);else vocabLine(p,target,panel);if(!f.ok)add(p,"small","已记入错题，本关末尾重新练习。");btn(foot,"下一题",next,"lp-btn lp-primary");return true}
