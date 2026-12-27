@@ -99,10 +99,10 @@
    const requestedKey=options?.clipKey;
    const key=typeof requestedKey==="string"&&(requestedKey.startsWith("bec-slow:")||requestedKey.startsWith("bec-guide:"))&&browser.BEC_CONTEXT_AUDIO?.[requestedKey]?requestedKey:keyFor(text), supplied=options?.media;
    const callerMedia=typeof supplied?.play==="function"&&typeof supplied?.pause==="function"?supplied:null;
-   const clips=callerMedia||browser.Audio?clipsFor(key):[];
+   const configured=callerMedia||browser.Audio?clipsFor(key):[];const clips=options.forceFallback?[]:configured;
    let triedOffline=false,triedNative=false;
    const ios=/iPad|iPhone|iPod/i.test(browser.navigator?.userAgent||"")||(/Mac/i.test(browser.navigator?.platform||"")&&browser.navigator?.maxTouchPoints>1);
-   const localFirst=!!options.preferLocal||ios;
+   const localFirst=!!options.preferLocal||!!options.forceFallback||ios;
    function preferVoice(index){
     triedNative=true;
     nativeSpeech(text,rate,token,report,()=>{report("retry",{source:"device"});tryClip(index)});
