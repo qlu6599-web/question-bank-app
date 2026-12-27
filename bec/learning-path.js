@@ -297,6 +297,13 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(audit.numbered)add(coverage,"p","900句："+audit.numberedReady+" / "+audit.numbered+" 已整理句子纳入七题循环；原资料缺失编号不伪造。");
   if(audit.missingWords)add(coverage,"p",audit.missingWords+" 条原词缺中文释义，暂待补全，未计算作七题覆盖。");
   add(coverage,"p",audit.readings+" 份原文 / 原页保留阅读，未把整份文档视作已生成题目。");
+  const sources=new Map();const srcRow=k=>{if(!sources.has(k))sources.set(k,{words:0,phrases:0,pending:0});return sources.get(k)};
+  for(const w of ordered(corpus.words))for(const k of new Set(w.source||[]))srcRow(k).words++;
+  for(const p of allPhrases(state.selected))for(const k of new Set(p.source||[])){const row=srcRow(k);if(contextZh(p))row.phrases++;else row.pending++}
+  const bySource=add(coverage,"details",undefined,"lp-corpus-settings");add(bySource,"summary","按资料来源查看覆盖");
+  for(const [k,v] of [...sources.entries()].sort((a,b)=>b[1].words-a[1].words||b[1].phrases-a[1].phrases))add(bySource,"p",k+"：词汇 "+v.words+" · 双语短语 "+v.phrases+" · 缺中文 "+v.pending);
+  add(bySource,"small","同一词条可能来自多份资料，按来源统计不能直接相加。","lp-muted");
+
   const check=add(host,"details",undefined,"lp-corpus-settings");add(check,"summary","检查音标和逐词释义");
   const report=add(check,"section");check.ontoggle=()=>{
    if(!check.open||report.childElementCount)return;
@@ -364,13 +371,19 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const practiceKey=track+"/"+kind;
   if(state.quick&&(state.quick.kind!==kind||state.quick.track!==track)){state.quickSessions[state.quick.track+"/"+state.quick.kind]=state.quick;state.quick=null}
   if(!state.quick&&state.quickSessions[practiceKey]){state.quick=state.quickSessions[practiceKey];delete state.quickSessions[practiceKey];save()}
+  // Old unopened sessions can safely adopt the new seven-mode route. Preserve partially answered ones.
+  if(["phrases","common900"].includes(kind)&&state.quick&&!state.quick.contextVersion&&state.quick.index===0){state.archivedQuick??={};state.archivedQuick[practiceKey]=state.quick;state.quick=null;save()}
+
   if(!state.quick){
    let s=kind==="review"?(contextLesson(pool,t,track,true,state.settings.words)||lesson(pool,t,true,state.settings.words)||phraseSession()):["phrases","common900"].includes(kind)?(contextLesson(pool,t,track,false,state.settings.phrases,kind)||phraseSession()):kind==="readings"?phraseSession():{words:(()=>{const list=[...pool.filter(w=>t.learned[w.id]),...pool.filter(w=>!t.learned[w.id])],offset=t.lessons.filter(l=>l.kind==="speaking").length*3%list.length;return [...list.slice(offset),...list.slice(0,offset)].slice(0,3)})(),queue:[],index:0,review:true,newIds:[],correct:0,attempts:0,retries:0,feedback:null,missed:{},started:Date.now()};
    if(!s){status.textContent="今天没有到期复习词，学习新词后会自动安排复习。";btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");return}
    s.track=track;s.kind=kind;addAdvanced(s,track,t.lessons.filter(l=>l.kind==="dialogue").length,kind);if(kind==="review"||kind==="phrases")addPhrases(s,t,track,t.lessons.filter(l=>!l.review).length,kind,state.settings.phrases);if(kind==="readings")addReadings(s,t,track,3);if(kind==="common900"&&!s.contextVersion)addCommon900(s,t,state.settings.phrases);if(!s.queue.length){status.textContent=kind==="readings"?"当前级别原文阅读已全部完成。":kind==="common900"?"常用语资料暂未载入，请先激活原学习资料并刷新。":"今天没有到期复习内容。";btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");return;}if(kind==="speaking"){const pending=pendingSpeechQuestions(t),weak=Object.values(t.pronunciation||{}).sort((a,b)=>b.count-a.count).slice(0,3).map(x=>({type:"speak",id:s.words[0]?.id||key(x.word),target:x.word,coach:true}));const queue=[...pending,...weak,...s.queue];s.queue=queue.filter((q,i)=>queue.findIndex(x=>key(x.target)===key(q.target))===i)}state.quick=s;save()
   }
   renderQuestion();
- }
+  if(["phrases","common900"].includes(kind)&&state.quick&&!state.quick.contextVersion&&state.quick.index>0&&contextCatalog(track).stages.some(x=>x.kind===kind)){
+   btn(body,"切换新版七种题型（保留旧关记录）",()=>{state.archivedQuick??={};state.archivedQuick[practiceKey]=state.quick;state.quick=null;save();openQuick(kind)},"lp-mode-toggle");
+  }
+ } 
 
  let playId=0,pauseTimer=null,highlight=null,resetPlayer=null;
  function stopReading(){
