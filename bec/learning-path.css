@@ -205,3 +205,34 @@ body.lp-home .topinner{padding-top:8px;padding-bottom:7px}
 #lpDialog #lpFoot .lp-primary{min-height:52px}
 #lpDialog .lp-feedback .lp-vocab-line{font-size:18px}
 @media(max-width:640px){#lpDialog{height:100dvh;max-height:100dvh}#lpDialog .lp-shell{min-height:0;padding:12px 15px max(12px,env(safe-area-inset-bottom))}#lpBody{min-height:0;overscroll-behavior:contain}#lpBody h2{font-size:23px;margin:5px 0 10px}#lpDialog .lp-seven-card{padding:12px;margin:10px 0}#lpDialog .lp-seven-option{margin:6px 0}#lpDialog .lp-play button{min-height:44px;font-size:14px;padding:8px 9px}#lpFoot{padding-top:8px} }
+
+/* Independent unit modules and bilingual matching; original BEC styling. */
+.lp-unit-home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 15px}
+.lp-unit-home-card,#lpDialog .lp-unit-card,#lpDialog .lp-unit-game{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;border:1px solid #dbe8e4;background:#fff;border-radius:13px;padding:12px;color:#173d36;min-height:66px;box-shadow:0 2px 0 #d8e7e0;cursor:pointer}
+.lp-unit-home-card:disabled,#lpDialog .lp-unit-card:disabled{opacity:1;background:#edf7f1;box-shadow:none;color:#206046}
+.lp-unit-home-card:focus-visible,#lpDialog .lp-unit-card:focus-visible,#lpDialog .lp-unit-pair-tile:focus-visible{outline:3px solid #138cad;outline-offset:2px}
+.lp-unit-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#e3f1eb;color:#177566;font-size:21px;font-weight:800}
+.lp-unit-home-label{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.lp-unit-home-label b{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.lp-unit-home-label small{font-size:11px;line-height:1.3;color:#536c65;overflow-wrap:anywhere}
+.lp-unit-state{font-weight:800;color:#20786b;flex-shrink:0}
+.lp-unit-home-card.lp-unit-match-home{background:#fff8e8;border-color:#e7ddbc}
+.lp-unit-home-card.lp-unit-match-home:disabled{background:#f3f4f1;color:#73827c;box-shadow:none}
+#lpDialog .lp-unit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+#lpDialog .lp-unit-card{min-height:67px;padding:10px}
+#lpDialog .lp-unit-complete .lp-unit-icon{background:#cdeedb;color:#1e7955}
+#lpDialog .lp-unit-game{width:100%;margin-top:10px;background:#f4f5f1;color:#64736d}
+#lpDialog .lp-unit-game-ready{background:#fff5d9;border-color:#e8cb83;color:#635024;box-shadow:0 3px 0 #e8cb83}
+#lpDialog .lp-unit-mini-done{background:#e1f5e8;color:#207548;border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:700}
+#lpDialog .lp-unit-back{display:inline-flex;align-items:center;border:0;background:#edf5f1;color:#176d60;font-weight:700;font-size:13px;border-radius:8px;padding:8px 12px;min-height:36px;margin-bottom:5px}
+#lpDialog .lp-unit-pair-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;margin:10px 0}
+#lpDialog .lp-unit-pair-col{display:grid;gap:9px;min-width:0}
+#lpDialog .lp-unit-pair-label{color:#57736a;font-size:13px;font-weight:700;text-align:center;margin-bottom:2px}
+#lpDialog .lp-unit-pair-tile{font:inherit;font-size:clamp(14px,4vw,18px);line-height:1.4;min-height:60px;border:1.5px solid #c9ded4;border-radius:11px;background:white;color:#163e34;padding:10px 9px;text-align:center;overflow-wrap:anywhere;cursor:pointer;box-shadow:0 3px 0 #e0ebe5;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#lpDialog .lp-unit-pair-selected{background:#deedf7;border-color:#377fb1;color:#145f86;box-shadow:0 3px 0 #9cc3df}
+#lpDialog .lp-unit-pair-matched{background:#e3f4e6;border-color:#a5d8b0;color:#247747;box-shadow:none}
+#lpDialog .lp-unit-pair-wrong{background:#fff0ec;border-color:#e4a18a;color:#9c412b}
+#lpDialog .lp-unit-pair-count{font-weight:800;color:#1c7565;font-size:14px}
+#lpDialog .lp-unit-pair-message{font-weight:700;color:#375d51;min-height:22px;font-size:14px}
+#lpDialog .lp-unit-pair-win{grid-column:1/-1;text-align:center;background:#e4f6e9;border-radius:15px;padding:24px;color:#246e47;font-size:21px;font-weight:800}
+@media(max-width:480px){.lp-unit-home{gap:7px}.lp-unit-home-card{padding:9px 7px;gap:6px;min-height:59px}.lp-unit-icon{flex-basis:28px;height:28px;font-size:18px}.lp-unit-home-label b{font-size:13px}.lp-unit-home-label small{font-size:10px}.lp-unit-state{font-size:12px}#lpDialog .lp-unit-card{padding:9px 7px;gap:6px;min-height:61px}#lpDialog .lp-unit-grid{gap:7px}#lpDialog .lp-unit-pair-board{gap:9px}#lpDialog .lp-unit-pair-tile{min-height:55px;padding:8px 6px}}

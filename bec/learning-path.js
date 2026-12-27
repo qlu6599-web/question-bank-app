@@ -41,6 +41,53 @@ function contextData(track,t){
  const stage=stages.find(s=>s.rows.some(r=>!mastered[contextId(r)]))||stages[stages.length-1];
  return {stages,stage,mastered,complete:stages.every(s=>s.rows.every(r=>mastered[contextId(r)]))};
 }
+const unitTypes=[
+ ["becSpeak","跟读","听示范，开口跟读","♪"],
+ ["becFill","选词填空","把重点词放进搭配","▤"],
+ ["becChoice","选择正确翻译","认识商务词义","✓"],
+ ["becTranslate","翻译与拼句","组合词块或手动输入","≋"],
+ ["becDialogue","商务情景对话","在实际场景中应用","◇"],
+ ["becListen","听力听写","听音、拼句或输入","◉"],
+ ["becRecall","中文回忆英文","主动回忆表达","↻"]
+];
+const unitTypeKeys=new Set(unitTypes.map(x=>x[0]));
+const unitKind=q=>q.unitType||q.type;
+function initUnit(s){
+ if(!s?.contextVersion||!s.queue?.length||s.kind==="wrong"||!s.queue.every(q=>q.context&&unitTypeKeys.has(unitKind(q))))return false;
+ if(s.unitMode)return true;
+ const oldIndex=s.index||0;
+ for(const [i,q] of s.queue.entries()){q.unitType=unitKind(q);q.unitDone=i<oldIndex}
+ if(s.queue[oldIndex]&&s.feedback)s.queue[oldIndex].unitFeedback=s.feedback;
+ s.unitMode=1;s.unitActive="menu";s.feedback=null;s.unitPairs=null;s.unitMatched={};return true;
+}
+function unitStats(s,type){
+ const list=(s?.queue||[]).filter(q=>unitKind(q)===type),base=list.filter(q=>!q.retry);
+ return {total:base.length,done:base.filter(q=>q.unitDone).length,remaining:list.filter(q=>!q.unitDone).length,complete:base.length>0&&list.every(q=>q.unitDone)};
+}
+function unitComplete(s){return unitTypes.every(([type])=>unitStats(s,type).complete)}
+function unitStash(s){const q=s?.queue?.[s.index];if(s&&unitTypeKeys.has(s.unitActive)&&q&&!q.unitDone)q.unitFeedback=s.feedback||null;if(s)s.feedback=null}
+function unitSelect(s,type){
+ unitStash(s);
+ if(type==="pair"&&unitComplete(s)){s.unitActive="pair";return true}
+ if(!unitTypeKeys.has(type))return false;
+ const i=s.queue.findIndex(q=>unitKind(q)===type&&!q.unitDone);
+ if(i<0)return false;
+ s.unitActive=type;s.index=i;s.feedback=s.queue[i].unitFeedback||null;return true;
+}
+function unitAdvance(s,q,wrong){
+ if(wrong){const clone=bankQuestion(q);clone.retry=true;clone.unitType=unitKind(q);clone.unitDone=false;delete clone.unitFeedback;s.queue.push(clone)}
+ q.unitDone=true;delete q.unitFeedback;s.feedback=null;
+ const i=s.queue.findIndex(x=>unitKind(x)===s.unitActive&&!x.unitDone);
+ if(i>=0){s.index=i;s.feedback=s.queue[i].unitFeedback||null}else{s.unitLast=s.unitActive;s.unitActive="menu"}
+}
+function unitPairs(s){
+ if(s.unitPairs)return s.unitPairs;
+ const seenEn=new Set(),seenZh=new Set(),rows=[];
+ for(const q of s.queue){if(q.retry||unitKind(q)!=="becSpeak")continue;const r=q.context,en=clean(r.en),zh=clean(r.zh);
+  if(!en||!zh||seenEn.has(key(en))||seenZh.has(key(zh)))continue;seenEn.add(key(en));seenZh.add(key(zh));rows.push({id:String(rows.length),en,zh,wordId:q.id})}
+ s.unitPairs=rows;return rows
+}
+function unitPairMatch(s,left,right){if(left!==right)return false;s.unitMatched??={};s.unitMatched[left]=true;return true}
 function contextLesson(pool,t,track,review=false,batchSize=BATCH,subset=null){
  let {stages,stage,mastered,complete}=contextData(track,t); if(subset){stages=stages.filter(x=>x.kind===subset);stage=stages.find(x=>x.rows.some(r=>!mastered[contextId(r)]))||stages.at(-1);complete=!stage||stages.every(x=>x.rows.every(r=>mastered[contextId(r)]))} const known=stages.flatMap(s=>s.rows),due=new Set(A.dueIds(t));
  const fresh=review||complete?[]:stage.rows.filter(r=>!mastered[contextId(r)]).slice(0,batchSize);
@@ -208,7 +255,7 @@ const bankOf=t=>t.errorBank??={};
 const bankLabels={becSpeak:"语音跟读",becFill:"图片选词填空",becChoice:"词汇翻译选择",becTranslate:"短语翻译拼词",becDialogue:"商务情景对话",becListen:"听力拼句",becRecall:"中文回忆英文",contextFill:"商务搭配填空",contextListen:"听音填词",contextRecall:"中文转英文",phraseLearn:"短语翻译",phraseMeaning:"短语释义",phraseBuild:"短语拼句",phraseListen:"听音拼句",phraseDictation:"听写",learn:"单词翻译",meaning:"单词释义",spell:"拼写",listen:"听音识词",wordBuild:"单词拼写",sentence:"商务句子",speak:"跟读识别",dialogue:"商务对话",fill:"选择填空",translate:"句子翻译",listenSentence:"听句子拼句"};
 function bankQuestion(q){
  const copy=JSON.parse(JSON.stringify(q));
- for(const name of ["cardSpeech","draft","reveal","lastMode","done","retry","bankId","pairMistake","inputMode"])delete copy[name];
+ for(const name of ["cardSpeech","draft","reveal","lastMode","done","retry","bankId","pairMistake","inputMode","unitDone","unitFeedback"])delete copy[name];
  return copy;
 }
 function bankKey(q,w){
@@ -283,11 +330,12 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
  const badge=add(top,"div",undefined,"lp-brand-mark");add(badge,"span","B");add(badge,"b","商务英语");
  const mini=add(top,"div",undefined,"lp-mini-stats");add(mini,"span","🔥 "+streak(state)+" 天");add(mini,"span","✦ "+xp(state)+" XP");
  const switcher=add(host,"div",undefined,"lp-switch");for(let [k,label] of [["preliminary","BEC 初级"],["vantage","BEC 中级"]]){let b=btn(switcher,label,()=>{state.selected=k;save();renderHome()},"lp-toggle");b.setAttribute("aria-pressed",String(k===state.selected))}
- const hero=add(host,"div",undefined,"lp-hero");const heroTop=add(hero,"div",undefined,"lp-hero-top");add(heroTop,"small","第 "+(done+1)+" 关");add(heroTop,"span",daily(state)+"/"+GOAL+" 今日目标");add(hero,"h2",theme);add(hero,"p",state.settings.words+" 个重点词 · 7 种题型 · 错题重练");
+ const hero=add(host,"div",undefined,"lp-hero");const heroTop=add(hero,"div",undefined,"lp-hero-top");add(heroTop,"small","第 "+(done+1)+" 关");add(heroTop,"span",daily(state)+"/"+GOAL+" 今日目标");add(hero,"h2",theme);add(hero,"p",state.settings.words+" 个重点词 · 7 个小课 + 趣味连连");
  const meter=add(hero,"div",undefined,"lp-hero-meter");let bar=add(meter,"i");bar.style.width=(Math.min(1,daily(state)/GOAL)*100)+"%";
  btn(hero,active?"继续学习":"开始本关",()=>open(false),"lp-btn lp-hero-button");
- const route=add(host,"div",undefined,"lp-map");const stops=[{icon:"◈",name:"认识与跟读",sub:"选词 · 翻译 · 语音"},{icon:"≋",name:"商务搭配",sub:"拼句 · 听写 · 对话"},{icon:"●",name:"回忆与纠错",sub:"中文回忆 · 错题重练"}];
- for(const [i,item] of stops.entries()){const row=add(route,"div",undefined,"lp-map-stop");const n=add(row,"span",item.icon,"lp-map-medal "+(i===0?"lp-map-active":""));const desc=add(row,"div",undefined,"lp-map-label");add(desc,"b",item.name);add(desc,"small",item.sub); if(i===0)btn(row,"进入",()=>open(false),"lp-map-enter");else add(row,"span","›","lp-map-arrow")}
+ const route=add(host,"div",undefined,"lp-unit-home");const activeUnit=active&&state.active.unitMode?state.active:null;
+ for(const [type,label,desc,icon] of unitTypes){const info=activeUnit?unitStats(activeUnit,type):null,b=btn(route,"",()=>open(false,type),"lp-unit-home-card");add(b,"span",icon,"lp-unit-icon");const detail=add(b,"span",undefined,"lp-unit-home-label");add(detail,"b",label);add(detail,"small",info?.complete?"已完成":info&&info.done?info.done+"/"+info.total+" · 可继续":desc);add(b,"span",info?.complete?"✓":"›","lp-unit-state");b.disabled=!!info?.complete}
+ const match=btn(route,"",()=>open(false,"pair"),"lp-unit-home-card lp-unit-match-home");add(match,"span","↔","lp-unit-icon");const matchLabel=add(match,"span",undefined,"lp-unit-home-label");add(matchLabel,"b","趣味连连");add(matchLabel,"small",activeUnit&&unitComplete(activeUnit)?"已解锁 · 中英配对":"完成七个小课解锁");add(match,"span",activeUnit&&unitComplete(activeUnit)?"›":"🔒","lp-unit-state");match.disabled=!(activeUnit&&unitComplete(activeUnit));
  const nextUnit=add(host,"div",undefined,"lp-next-unit");add(nextUnit,"span","下一关");add(nextUnit,"b",ctx.complete?"资料拓展":(ctx.stages[ctx.stages.indexOf(ctx.stage)+1]?.title||"商务词汇拓展"));add(nextUnit,"small","完成本阶段解锁");const stageList=add(host,"details",undefined,"lp-corpus-settings");add(stageList,"summary","BEC 阶段词汇进度");for(const st of ctx.stages){const n=st.rows.filter(r=>ctx.mastered[contextId(r)]).length;add(stageList,"p",st.title+" · "+n+"/"+st.rows.length+" 词"+(n===st.rows.length?" ✓":""));}
  const counts=add(host,"div",undefined,"lp-corpus-counts");const corpus=fullCorpora[state.selected];if(corpus&&!corpus.words.length){add(counts,"small","当前级别资料未激活，请先打开学习资料。")}else if(corpus){const wc=pools[state.selected]?.length||0,pc=allPhrases(state.selected).length;add(counts,"b",wc.toLocaleString()+" 词汇");add(counts,"b",pc.toLocaleString()+" 短语 / 句型");add(counts,"small",corpus.readings.length+" 份原文 / 原页 · 已学习 "+Object.keys(track.learned).length+" 词、"+Object.keys(phraseState(track).learned).length+" 短语");if(state.selected==="preliminary"){const total=corpus.common900?.length||0;add(counts,"small","常用语900句："+total+" / 900 条已整理 · "+Object.keys(commonState(track).learned).length+" 已学"+(corpus.common900Report?" · 原资料缺 83–300":""));}if(corpus.activated===false)add(counts,"small","个人资料尚未激活，当前仅显示已有词库。");if(corpus.pending.length)add(counts,"small",corpus.pending.length+" 个缺中文词条保留在原资料中");}else{add(counts,"small","正在统计全部资料…");const selected=state.selected;getCorpus(selected).then(()=>{if(state.selected===selected)renderHome()}).catch(()=>{if(state.selected===selected)counts.textContent="资料暂未加载，可点击开始学习重试。"})} const tools=add(host,"div",undefined,"lp-tools");for(const [kind,label,icon,sub] of [["wrong","错题库","✎",bankRows(track).length+" 项未掌握"],["review","复习","↻",due+phraseDue+" 项待练"],["phrases","短语","≋",Object.keys(phraseState(track).learned).length+" 已学"],["speaking","跟读","♪",Object.keys(track.speechPending||{}).length?Object.keys(track.speechPending).length+" 项待补练":Object.keys(track.pronunciation||{}).length?Object.keys(track.pronunciation).length+" 词待练":"发音"],["dialogue","对话","…","商务实战"],["readings","资料","▤","原文 / 原页"],...(state.selected==="preliminary"?[["common900","900句","◉","跟读·听写"]]:[])]){let b=btn(tools,"",()=>kind==="wrong"?openWrongBank():openQuick(kind),"lp-tool");add(b,"span",icon,"lp-tool-icon");add(b,"b",label);add(b,"small",sub)}
  if(corpus&&G){
@@ -322,7 +370,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
     row.en=G.clean(row.en);if(Array.isArray(row.example)&&row.example[0])row.example=[G.clean(row.example[0]),row.example[1]];else if(typeof row.example==="string")row.example=G.clean(row.example);
    }}setCorpus(track,corpus);const list=ordered(corpus.words);if(list.length){pools[track]=list;if(seedLegacyErrors(state.tracks[track],track,list))save()}return list})().finally(()=>delete loading[track]);return loading[track]}
  async function loadPool(track){const mine=++ticket;try{const list=await getCorpus(track);return mine===ticket?list:null}catch(_){return null}}
- async function open(review){
+ async function open(review,unitType=null){
   quickMode=false;const track=state.selected; if(!dialog.open)dialog.showModal();title.textContent=levelName()+"闯关";status.textContent="正在准备课程…";body.replaceChildren();foot.replaceChildren();progress.value=0;
   const list=await loadPool(track);if(!dialog.open||state.selected!==track)return;
   if(!list?.length){status.textContent="当前级别的资料未加载。";if(track==="vantage")btn(foot,"激活中级资料",()=>{dialog.close();activateMiddle?.()},"lp-btn lp-primary");return}
@@ -330,7 +378,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(state.active&&state.active.contextVersion!==2){state.archivedActive??={};state.archivedActive[state.active.track]=state.active;state.active=null;save()}
   if(state.active&&state.active.track!==track){status.textContent="另一个级别还有未完成的关卡。";btn(foot,"继续之前的关卡",()=>{state.selected=state.active.track;save();open(false)},"lp-btn lp-primary");return}
   if(state.active&&state.active.review!==review){status.textContent="先完成当前关卡，学习进度已保存。"}
-  if(!state.active){const s=contextLesson(pool,state.tracks[track],track,review,state.settings.words);if(!s){status.textContent=review?"今天没有到期复习词。":"本级新词已全部完成，可使用智能复习。";return}s.track=track;state.active=s;} addAdvanced(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addMixed(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addPhrases(state.active,state.tracks[track],track,state.tracks[track].lessons.filter(l=>!l.review).length,"lesson",state.settings.phrases);save();renderQuestion();
+  if(!state.active){const s=contextLesson(pool,state.tracks[track],track,review,state.settings.words);if(!s){status.textContent=review?"今天没有到期复习词。":"本级新词已全部完成，可使用智能复习。";return}s.track=track;state.active=s;} addAdvanced(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addMixed(state.active,track,state.tracks[track].lessons.filter(l=>!l.review).length);addPhrases(state.active,state.tracks[track],track,state.tracks[track].lessons.filter(l=>!l.review).length,"lesson",state.settings.phrases);if(initUnit(state.active)){unitStash(state.active);state.active.unitActive="menu";if(unitType)unitSelect(state.active,unitType)}save();renderQuestion();
  }
  async function openWrongBank(){
   quickMode=true;const track=state.selected;if(!dialog.open)dialog.showModal();title.textContent="错题库";status.textContent="正在读取错题…";body.replaceChildren();foot.replaceChildren();progress.value=0;
@@ -712,7 +760,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
    vocabLine(result,r.en,panel,{zh:r.zh});add(result,"p",r.zh);
    const p=pronInfo(contextTerm(r));add(result,"small",contextTerm(r)+" "+p.ipa+" · "+(p.zh||wordMeaning));
    btn(result,"🔊 听正确读法",()=>play(r.en,false));
-   if(feedback.recognized){add(result,"small","语音识别匹配率 "+feedback.score+"%（语音转文字结果）");for(const item of A.score(target,feedback.recognized).words.filter(x=>x.status!=="matched")){const p=pronInfo(item.word),guide=A.coach(item.word,p.ipa);vocabLine(result,item.word,panel);add(result,"small",guide.ipa+" · "+guide.tip)} }if(!feedback.ok){for(const msg of typedDiff(target,feedback.value||feedback.recognized||"",zhAnswer?"zh":"en").slice(0,4))add(result,"small",msg);add(result,"small","已记入错题，本关末尾重新练习。")}
+   if(feedback.recognized){add(result,"small","语音识别匹配率 "+feedback.score+"%（语音转文字结果）");for(const item of A.score(target,feedback.recognized).words.filter(x=>x.status!=="matched")){const p=pronInfo(item.word),guide=A.coach(item.word,p.ipa);vocabLine(result,item.word,panel);add(result,"small",guide.ipa+" · "+guide.tip)} }if(!feedback.ok){for(const msg of typedDiff(target,feedback.value||feedback.recognized||"",zhAnswer?"zh":"en").slice(0,4))add(result,"small",msg);add(result,"small","已记入错题，本小课末尾重新练习。")}
    btn(foot,feedback.ok?"继续下一题":"下一题",next,"lp-btn lp-primary");return;
   }
   if(voice){
@@ -806,13 +854,56 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   return true
  }
 
+ function unitMenu(s){
+  const count=unitTypes.filter(([type])=>unitStats(s,type).complete).length,ready=count===unitTypes.length;
+  title.textContent=levelName()+" · 单元学习";progress.max=8;progress.value=count;
+  add(body,"h2",s.contextStage||"本单元学习");add(body,"p",s.words.length+" 个重点词 / 短语 · "+count+"/7 小课完成","lp-overline");
+  if(s.unitLast){const label=unitTypes.find(x=>x[0]===s.unitLast)?.[1];add(body,"p","✓ "+label+" 小课已完成","lp-unit-mini-done");}
+  const grid=add(body,"div",undefined,"lp-unit-grid");
+  for(const [type,label,desc,icon] of unitTypes){const inf=unitStats(s,type),b=btn(grid,"",()=>{if(unitSelect(s,type)){save();renderQuestion()}},"lp-unit-card"+(inf.complete?" lp-unit-complete":""));add(b,"span",icon,"lp-unit-icon");const d=add(b,"span",undefined,"lp-unit-home-label");add(d,"b",label);add(d,"small",inf.complete?"已完成":inf.done+"/"+inf.total+" · "+desc);add(b,"span",inf.complete?"✓":"›","lp-unit-state");b.disabled=inf.complete;}
+  const game=btn(body,"",()=>{if(unitSelect(s,"pair")){save();renderQuestion()}},"lp-unit-game"+(ready?" lp-unit-game-ready":""));add(game,"span","↔","lp-unit-icon");const details=add(game,"span",undefined,"lp-unit-home-label");add(details,"b","趣味连连");add(details,"small",ready?"单元结业挑战：把英语与中文配成一对":"完成全部七个小课后解锁");add(game,"span",ready?"开始":"🔒","lp-unit-state");game.disabled=!ready;
+  if(ready)btn(foot,"开始趣味连连",()=>{unitSelect(s,"pair");save();renderQuestion()},"lp-btn lp-primary");else btn(foot,"返回首页",()=>dialog.close(),"lp-btn");
+ }
+ function unitBack(s){unitStash(s);s.unitActive="menu";save();renderQuestion()}
+ function unitPairGame(s){
+  const pairs=unitPairs(s);s.unitMatched??={};title.textContent="单元挑战 · 趣味连连";progress.max=Math.max(1,pairs.length);progress.value=pairs.filter(p=>s.unitMatched[p.id]).length;
+  btn(body,"‹ 返回小课",()=>unitBack(s),"lp-unit-back");
+  add(body,"h2","中英文连连看");add(body,"p","点击左边英文和右边中文，找到正确的一对。长按英文可查音标。","lp-muted");
+  const counter=add(body,"p",undefined,"lp-unit-pair-count"),meaning=add(body,"div",undefined,"lp-context-meaning");meaning.hidden=true;meaning.setAttribute("role","status");
+  const board=add(body,"div",undefined,"lp-unit-pair-board"),message=add(body,"p","","lp-unit-pair-message");message.setAttribute("role","status");
+  let selected=null,wrong=null;const total=pairs.length;
+  function finishPair(){s.unitActive="finished";s.index=s.queue.length;s.feedback=null;save();renderQuestion()}
+  function draw(){
+   const done=pairs.filter(p=>s.unitMatched[p.id]).length;counter.textContent=done+" / "+total+" 对已连接";progress.value=done;board.replaceChildren();foot.replaceChildren();
+   const groupIndex=pairs.findIndex(p=>!s.unitMatched[p.id]);if(groupIndex<0){add(board,"div","✓ 全部配对成功！","lp-unit-pair-win");message.textContent="本单元全部小课和趣味挑战已完成。";btn(foot,"完成单元",finishPair,"lp-btn lp-primary");return;}
+   const page=Math.floor(groupIndex/5),group=pairs.slice(page*5,page*5+5),left=shuffled(group,s.started+"pairL"+page),right=shuffled(group,s.started+"pairR"+page);if(right.length>1&&right.every((p,i)=>p.id===left[i].id))right.push(right.shift());
+   const lcol=add(board,"div",undefined,"lp-unit-pair-col"),rcol=add(board,"div",undefined,"lp-unit-pair-col");add(lcol,"small","英文","lp-unit-pair-label");add(rcol,"small","中文","lp-unit-pair-label");
+   function pick(side,p){
+    if(s.unitMatched[p.id])return;
+    if(!selected||selected.side===side){selected=selected?.id===p.id&&selected.side===side?null:{id:p.id,side};wrong=null;message.textContent="";draw();return}
+    const leftId=side==="en"?p.id:selected.id,rightId=side==="zh"?p.id:selected.id;const ok=unitPairMatch(s,leftId,rightId);s.attempts++;
+    if(ok){s.correct++;message.textContent="✓ 配对正确！";wrong=null}
+    else{wrong={leftId,rightId};message.textContent="这两项不匹配，再试一次。";const item=pairs.find(x=>x.id===leftId),q=s.queue.find(q=>q.id===item?.wordId&&unitKind(q)==="becChoice");if(q)noteMistake(s,state.tracks[s.track],q,s.words.find(w=>w.id===q.id)||{});}
+    selected=null;save();draw();
+   }
+   function tile(parent,p,side){
+    const done=s.unitMatched[p.id],active=selected?.side===side&&selected.id===p.id,bad=wrong&&(side==="en"?wrong.leftId:wrong.rightId)===p.id;
+    const b=btn(parent,(side==="en"?p.en:p.zh)+(done?" ✓":""),()=>pick(side,p),"lp-unit-pair-tile"+(done?" lp-unit-pair-matched":active?" lp-unit-pair-selected":bad?" lp-unit-pair-wrong":""));
+    b.setAttribute("aria-pressed",String(!!active));if(done)b.setAttribute("aria-label",(side==="en"?p.en:p.zh)+" 已配对");
+    if(side==="en"){const terms=partsOf(p.en).map(t=>{const info=pronInfo(t);return t+" "+info.ipa+" "+info.zh}).join(" · ");holdMeaning(b,meaning,p.en+" — "+p.zh+" | "+terms,()=>{pick(side,p);play(p.en,false)});}
+   }
+   for(const p of left)tile(lcol,p,"en");for(const p of right)tile(rcol,p,"zh");
+   btn(foot,"完成当前配对后继续",()=>{},"lp-btn lp-primary").disabled=true;
+  }
+  draw();
+ }
  function renderQuestion(){
   try{
   micCleanup?.();micCleanup=null;stopReading();sequence=[];body.replaceChildren();foot.replaceChildren();body.scrollTop=0;status.textContent="";
-  const s=session();if(!s)return;const q=s.queue[s.index];progress.max=s.queue.length;progress.value=s.index;title.textContent=quickMode?(s.kind==="wrong"?"错题重练":s.kind==="review"?"智能复习":s.kind==="speaking"?"语音跟读":s.kind==="phrases"?"短语训练":s.kind==="readings"?"资料闯关":s.kind==="common900"?"常用语900句":"商务情景对话"):levelName()+" · 第 "+(state.tracks[s.track].lessons.filter(l=>!l.review).length+1)+" 关";
+  const s=session();if(!s)return;const previousUnit=s.unitMode;if(initUnit(s)){if(!previousUnit)save();if(s.unitActive==="menu"){unitMenu(s);return}if(s.unitActive==="pair"){unitPairGame(s);return}}const q=s.queue[s.index];progress.max=s.queue.length;progress.value=s.index;title.textContent=quickMode?(s.kind==="wrong"?"错题重练":s.kind==="review"?"智能复习":s.kind==="speaking"?"语音跟读":s.kind==="phrases"?"短语训练":s.kind==="readings"?"资料闯关":s.kind==="common900"?"常用语900句":"商务情景对话"):levelName()+" · 第 "+(state.tracks[s.track].lessons.filter(l=>!l.review).length+1)+" 关";
   if(!q){const completedQuick=quickMode;const result=finish(state,completedQuick);save();renderHome();progress.value=progress.max;title.textContent="练习完成";add(body,"div","✓","lp-celebrate");add(body,"h2","完成得很好！");add(body,"p","获得 "+result.xp+" XP"+(result.newCount?" · "+result.newCount+" 个新词":"")+(result.phraseCount?" · "+result.phraseCount+" 个短语":""));add(body,"p","共作答 "+result.attempts+" 次"+(result.retries?"，错题已在本关安排重练，并保留到错题库。":"。"));if(result.deferredSpeech)add(body,"p",result.deferredSpeech+" 项跟读待补练，未算作发音通过。可返回路线打开语音跟读。","lp-feedback lp-neutral");if(result.kind==="wrong"){add(body,"p","错题记录已更新，连续两轮首次答对才会标记已掌握。","lp-muted");btn(foot,"返回错题库",()=>openWrongBank(),"lp-btn lp-primary");}else if(["speaking","dialogue","phrases","readings","common900"].includes(result.kind))btn(foot,"继续练习",()=>openQuick(result.kind),"lp-btn lp-primary");else if(!completedQuick)btn(foot,"继续下一关",()=>open(false),"lp-btn lp-primary");else btn(foot,"开始新课",()=>open(false),"lp-btn lp-primary");btn(foot,"返回路线",()=>dialog.close());if(!completedQuick||result.kind==="review")for(const id of result.words){const w=s.words.find(x=>x.id===id);if(w)record?.(w,!s.missed?.[id])}return}
   const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(G){if(w.en)w.en=G.clean(w.en);if(q.type==="speak")q.target=G.clean(q.target)}if(!w.id&&q.type!=="dialogue"&&q.type!=="reading"&&!q.coach){status.textContent="该词条不存在";return}
-  add(body,"p",(s.index+1)+" / "+s.queue.length+(q.retry?" · 错题再练":""),"lp-overline");
+  if(s.unitMode&&unitTypeKeys.has(s.unitActive)){const inf=unitStats(s,s.unitActive),label=unitTypes.find(x=>x[0]===s.unitActive)?.[1];title.textContent=label+" · 独立小课";progress.max=Math.max(1,inf.total);progress.value=inf.done;btn(body,"‹ 返回本单元",()=>unitBack(s),"lp-unit-back");add(body,"p",q.retry?"错题重练 · "+inf.remaining+" 题待练":Math.min(inf.done+1,inf.total)+" / "+inf.total,"lp-overline")}else add(body,"p",(s.index+1)+" / "+s.queue.length+(q.retry?" · 错题再练":""),"lp-overline");
   if(q.context&&q.type.startsWith("bec")){sevenQuestion(s,q,w);return}
   if(q.context){contextQuestion(s,q,w);return}
   if(["learn","phraseLearn","meaning","phraseMeaning","spell"].includes(q.type)){activeLearn(s,q,w);return}
@@ -867,10 +958,10 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   if(feedback){const panel=add(foot,"div",undefined,feedback.ok?"lp-feedback lp-right lp-bottom-feedback":"lp-feedback lp-wrong lp-bottom-feedback");add(panel,"strong",feedback.ok?"✓ 答对了！":"再试一次");add(panel,"p",feedback.ok?(q.phrase?q.phrase.zh:q.type==="meaning"?w.en:w.zh||feedback.right):"正确答案："+feedback.right);if(!feedback.ok){add(panel,"small","你的答案："+feedback.value);if(["phraseDictation","translate","listenSentence","phraseBuild","wordBuild","phraseListen"].includes(q.type))for(const item of typedDiff(feedback.right,feedback.value,q.type==="translate"?"zh":"en").slice(0,3))add(panel,"small",item)}if(!feedback.ok){add(panel,"small","已加入错题库，本关末尾会再练。");btn(foot,"下一题",next,"lp-btn lp-primary");btn(foot,"重新练习",()=>{s.feedback=null;save();renderQuestion()},"lp-btn")}else btn(foot,"继续",next,"lp-btn lp-primary")}
   }finally{decoratePracticeEnglish()}
  }
- function next(){const s=session(),q=s?.queue[s.index];if(!q)return;const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(!canAdvanceAfterCheck(s,q,speechItem(q,w))){status.textContent="请先提交一次答案，正确或错误都可以继续。";return}if(checkedMistake(s,q)&&!s.feedback?.ok&&!q.cardSpeech?.ok&&s.kind!=="wrong"){const clone=bankQuestion(q);clone.retry=true;s.queue.push(clone)}s.index++;s.feedback=null;save();renderQuestion()}
+ function next(){const s=session(),q=s?.queue[s.index];if(!q)return;const w=q.phrase||s.words.find(x=>x.id===q.id)||{};if(!canAdvanceAfterCheck(s,q,speechItem(q,w))){status.textContent="请先提交一次答案，正确或错误都可以继续。";return}const wrong=checkedMistake(s,q)&&!s.feedback?.ok&&!q.cardSpeech?.ok&&s.kind!=="wrong";if(s.unitMode&&unitTypeKeys.has(s.unitActive)){unitAdvance(s,q,wrong);save();renderQuestion();return}if(wrong){const clone=bankQuestion(q);clone.retry=true;s.queue.push(clone)}s.index++;s.feedback=null;save();renderQuestion()}
  dialog.querySelector("#lpClose").onclick=()=>dialog.close();dialog.addEventListener("close",()=>{micCleanup?.();micCleanup=null;stopReading();quickMode=false;renderHome();});
  renderHome();
  return {show:open,practice:openQuick,select:(track)=>{state.selected=track;save();renderHome();open(false)}};
 }
-global.BECLearningPath={contextLesson,contextData,contextCatalog,mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor,setCorpus,addReadings,addCommon900,commonState,cardDirection,cardMatch,isDualCard,strictCardAnswer,typedPassed,speechPassed,dualPassed,dualCanAdvance,speechDeferred,deferSpeech,resolveSpeech,pendingSpeechQuestions,typedDiff,checkedMistake,canAdvanceAfterCheck,bankOf,putBankError,bankRows,bankSession,bankFinish,seedLegacyErrors};
+global.BECLearningPath={initUnit,unitStats,unitSelect,unitAdvance,unitComplete,unitPairs,unitPairMatch,contextLesson,contextData,contextCatalog,mount,ordered,lesson,distractors,answer,finish,blank,daily,streak,xp,key,same,addAdvanced,addMixed,addPhrases,allPhrases,phraseState,themeFor,setCorpus,addReadings,addCommon900,commonState,cardDirection,cardMatch,isDualCard,strictCardAnswer,typedPassed,speechPassed,dualPassed,dualCanAdvance,speechDeferred,deferSpeech,resolveSpeech,pendingSpeechQuestions,typedDiff,checkedMistake,canAdvanceAfterCheck,bankOf,putBankError,bankRows,bankSession,bankFinish,seedLegacyErrors};
 })(typeof window!=="undefined"?window:globalThis);
