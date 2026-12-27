@@ -1,0 +1,5 @@
+# BEC speech gateway (staging)
+Cloudflare Workers Free with SQLite Durable Object quota counters. Do not upgrade the account to paid. The deployed worker must be tested from the user's networks before switching production.
+Set BEC_ACCESS_TOKEN (random 32+ characters), TENCENT_APP_ID, TENCENT_SECRET_ID, TENCENT_SECRET_KEY, AZURE_SPEECH_KEY, AZURE_SPEECH_REGION in encrypted worker secrets. Never commit them. Use least-privilege Tencent credentials, disable postpaid overage in Tencent console, and select Azure F0 only. The API returns a 60-second Tencent signed connection URL for direct browser PCM upload (16 kHz mono, signed 16-bit LE). No audio passes through this gateway; no recording is stored here. The worker authenticates requests, restricts origin, escapes SSML, and caps upstream calls on daily and monthly counters. The BEC client must store only the personal access token, not the provider credentials.
+Routes: POST /tts {text,voice:"female"|"male",mode:"normal"|"slow"|"word"} returns MP3; POST /assessment {text} returns short-lived URL. Both require Authorization: Bearer <personal token>.
+This is not deployed or linked to current BEC production yet.
