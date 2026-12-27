@@ -473,7 +473,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
     if(v==="playing")status.textContent=d?.source==="azure"?"正在播放英式标准朗读":"正在使用备用朗读";
     if(v==="ended"||v==="failed"){stopReading();if(v==="failed")status.textContent="未能播放，请检查音量。"}
    }});return;}
-  if(!backup&&!teach&&global.BECCloudSpeech?.ready()){cloudPlay(text,azMode);return}
+  if(!backup&&!teach&&global.BECCloudSpeech?.ttsReady?.()){cloudPlay(text,azMode);return}
   // A single prerecorded clip with gaps avoids delayed autoplay restrictions on iPhone.
   const guided=teach&&teachingClip(text),directKey=guided||(slow&&parts.length>1&&phraseClip(text));
   if(directKey){
@@ -516,7 +516,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   });
  }
  function azureControls(parent,text,hidden=false){
-  const az=global.BecAzureSpeech;if(!az||!text)return false;const online=global.BECCloudSpeech?.ready()&&text.length<=700; if(!online&&!az.valid(text))return false;
+  const az=global.BecAzureSpeech;if(!az||!text)return false;const online=global.BECCloudSpeech?.ttsReady?.()&&text.length<=700; if(!online&&!az.valid(text))return false;
   if(!az.has(text)&&!online){
    if(!hidden)btn(parent,"英式男女声 · 云端",()=>{stopReading();if(!az.portal(text))status.textContent="此内容不支持英式云端朗读。"},"lp-btn");
    return false;
@@ -597,8 +597,8 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const watchWait=()=>{clearWait();waitTimer=setTimeout(()=>{if(alive){showTypingFallback();result.textContent+=" 若一直未出结果，可直接打字。"}},20000)};
   const setBusy=flag=>{busy=flag;if(flag)watchWait();else clearWait();updateButtons()};
   const showTypingFallback=()=>{status.textContent="本次未评分，可直接打字作答。"};
-  let cloudMic=null,cloudTimer,request;
-  micCleanup=()=>{alive=false;clearTimeout(cloudTimer);cloudMic?.cancel();request?.abort();clear();clearWait();try{recognition?.abort()}catch(_){}try{if(recorder&&recorder.state!=="inactive")recorder.stop()}catch(_){}stopTracks()};
+  let cloudMic=null,cloudTimer,request,detachPortal;
+  micCleanup=()=>{alive=false;detachPortal?.();clearTimeout(cloudTimer);cloudMic?.cancel();request?.abort();clear();clearWait();try{recognition?.abort()}catch(_){}try{if(recorder&&recorder.state!=="inactive")recorder.stop()}catch(_){}stopTracks()};
   function accept(text,engine){
    if(!alive||speechPassed(q.target,getFeedback()))return;
    if(!String(text||"").trim()||!/[a-z0-9]/i.test(text)){showTypingFallback();result.textContent="未识别到英文，请靠近麦克风重新跟读。";setBusy(false);return}
@@ -647,8 +647,34 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
   const mode=btn(area,"切换识别方式",()=>{if(busy||recording||preparing)return;preferOffline=!offlineMode();result.textContent=preferOffline?"点击麦克风启用本地AI评分。":"已切换系统语音识别。";updateButtons()},"lp-btn");
   const hint=add(area,"small","","lp-muted lp-asr-hint");
   const C=global.BECCloudSpeech;
-  if(!C?.ready()&&inline&&q.type==="becSpeak"&&global.BecAzureSpeech?.valid(q.target)){
-   btn(area,"打开私密跟读评测 ↗",()=>{stopReading();global.BecAzureSpeech.portal(q.target)});add(area,"small","在新页核对原文后评测，分数不会自动带回。也可在本页打字。","lp-muted");
+  function gradeTencent(report){
+     if(!alive||!inline||getFeedback()?.ok)return;
+     if(!C.validReport(report))throw Error("未取得完整评分，本次不计错");
+     const ok=C.passes(report);
+     const track=state.tracks[s.track];s.attempts++;if(ok){s.correct++;resolveSpeech(s,track,q.target)}else noteMistake(s,track,q,w);
+     inline.parent.lastMode="voice";putFeedback({ok,right:q.target,value:report.words.map(x=>x.heard).join(" "),assessment:report,engine:"腾讯云"});save();renderQuestion()
+  }
+  if(C&&!C.ready()&&inline&&/^bec(Speak|Recall)$/.test(q.type)&&global.BecAzureSpeech?.valid(q.target)){
+   btn(area,"腾讯跟读评测 ↗",()=>{
+     if(busy||recording||preparing)return;
+     stopReading();detachPortal?.();
+     const url=new URL("https://bec-speech.1792059745.workers.dev/");
+     const id=crypto.randomUUID();url.searchParams.set("text",q.target);url.searchParams.set("attempt",id);
+     const popup=global.open(url.href,"_blank");
+     if(!popup){result.textContent="请允许打开评测页面，或直接打字。";return}
+     result.textContent="请在私密页核对英文并发送评测。返回本页查看结果，也可打字。";
+     const receive=e=>{
+       const d=e.data;
+       if(!alive||e.origin!==url.origin||e.source!==popup||d?.type!=="bec-soe-v1"||d.attempt!==id||d.text!==q.target)return;
+       try{const r=C.normalize(d.result);
+        if(r.score>100||r.completion==null||r.completion<0||r.completion>1||r.words.length>160||r.words.some(w=>w.accuracy>100||w.word.length>100))throw Error("评测数据不完整");
+        gradeTencent(r);detachPortal?.()
+       }catch{result.textContent="评测结果不完整，请重试或打字。"}
+     };
+     global.addEventListener("message",receive);
+     const deadline=setTimeout(()=>{detachPortal?.();if(alive)result.textContent="等待评分超时，不计错。可以打字或重新评测。"},300000);
+     detachPortal=()=>{clearTimeout(deadline);global.removeEventListener("message",receive);detachPortal=null};
+   });add(area,"small","在私密页点发送评测才会上传至腾讯云。若未回传，请回本页打字。","lp-muted");
   }
   if(C?.ready()&&inline&&/^bec(Speak|Recall)$/.test(q.type)){
    const assessButton=btn(area,"腾讯逐词评测",async()=>{
@@ -663,10 +689,7 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
      clearTimeout(cloudTimer);const pcm=cloudMic.stop();cloudMic=null;assessButton.disabled=true;
      request=new AbortController();cloudTimer=setTimeout(()=>request.abort(),35000);result.textContent="腾讯云评测中…";
      const report=await C.assess(q.target,pcm,request.signal);if(!alive)return;
-     if(report.score==null||report.score<0||!report.words.length)throw Error("没有获得有效逐词分数");
-     const ok=report.score>=70&&report.completion>=0.9&&report.words.every(x=>x.accuracy>=60&&x.tag===0);
-     const track=state.tracks[s.track];s.attempts++;if(ok){s.correct++;resolveSpeech(s,track,q.target)}else noteMistake(s,track,q,w);
-     inline.parent.lastMode="voice";putFeedback({ok,right:q.target,value:report.words.map(x=>x.heard).join(" "),assessment:report,engine:"腾讯云"});save();renderQuestion()
+     gradeTencent(report)
     }catch(e){if(alive){result.textContent=(e.name==="NotAllowedError"?"未获麦克风权限":e.message||"评测失败")+"，可重试或打字";showTypingFallback()}}
     finally{if(alive&&!cloudMic){clearTimeout(cloudTimer);assessButton.disabled=false;assessButton.textContent="腾讯逐词评测";setBusy(false)}}
    });add(area,"small","仅点腾讯评测时发送录音。总分≥70、完整度≥90%、各词≥60 且无漏读或增读可通过。","lp-muted");
@@ -829,13 +852,14 @@ function mount({host,dialog,preliminary,middle,speak,stop,record,activateMiddle,
    add(result,"strong",feedback.ok?"✓ 答对了！":"再试一次");
    if(feedback.assessment){
     const m=feedback.assessment;add(result,"p","腾讯云 · "+Math.round(m.score)+" 分 · 完整度 "+(m.completion==null?"未返回":Math.round(m.completion*100)+"%"));
+    add(result,"small","通过条件为总分至少 70 分、完整度至少 90%、各词至少 60 分且无漏读或增读。");
     for(const x of m.words){const bad=x.accuracy<60||x.tag!==0;const line=add(result,"div",undefined,bad?"lp-needs":"lp-matched");vocabLine(line,x.word,panel);add(line,"small",x.accuracy==null||x.accuracy<0?"未评分":Math.round(x.accuracy)+" 分");if(bad){const p=pronInfo(x.word);add(line,"p",(p.ipa||"")+" "+(p.zh||"")+" · "+A.coach(x.word,p.ipa).tip);btn(line,"听示范",()=>play(x.word,true))}}
    }
    if(!feedback.ok&&!feedback.assessment){add(result,"small","你的答案");if(/[a-z]/i.test(feedback.value||feedback.recognized||""))vocabLine(result,feedback.value||feedback.recognized,panel);else add(result,"p",feedback.value);add(result,"small","正确答案");if(zhAnswer)add(result,"p",target);else vocabLine(result,target,panel)}
    vocabLine(result,r.en,panel,{zh:r.zh});add(result,"p",r.zh);
    const p=pronInfo(contextTerm(r));add(result,"small",contextTerm(r)+" "+p.ipa+" · "+(p.zh||wordMeaning));
    btn(result,"🔊 听正确读法",()=>play(r.en,false));
-   if(feedback.recognized){add(result,"small","语音识别匹配率 "+feedback.score+"%（语音转文字结果）");for(const item of A.score(target,feedback.recognized).words.filter(x=>x.status!=="matched")){const p=pronInfo(item.word),guide=A.coach(item.word,p.ipa);vocabLine(result,item.word,panel);add(result,"small",guide.ipa+" · "+guide.tip)} }if(!feedback.ok){if(!feedback.assessment)for(const msg of typedDiff(target,feedback.value||feedback.recognized||"",zhAnswer?"zh":"en").slice(0,4))add(result,"small",msg);add(result,"small","已记入错题，本小课末尾重新练习。")}
+   if(feedback.recognized){add(result,"small","语音识别匹配率 "+feedback.score+"%（语音转文字结果）");for(const item of A.score(target,feedback.recognized).words.filter(x=>x.status!=="matched")){const p=pronInfo(item.word),guide=A.coach(item.word,p.ipa);vocabLine(result,item.word,panel);add(result,"small",guide.ipa+" · "+guide.tip)} }if(!feedback.ok){if(!feedback.assessment)for(const msg of typedDiff(target,feedback.value||feedback.recognized||"",zhAnswer?"zh":"en").slice(0,4))add(result,"small",msg);add(result,"small","已记入错题，本小课末尾重新练习。");if(feedback.assessment)btn(result,"现在重练或改用打字",()=>{delete q.cardSpeech;delete q.draft;s.feedback=null;save();renderQuestion()})}
    btn(foot,feedback.ok?"继续下一题":"下一题",next,"lp-btn lp-primary");return;
   }
   if(voice){
