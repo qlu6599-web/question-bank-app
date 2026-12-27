@@ -177,3 +177,31 @@ body.lp-home .topinner{padding-top:8px;padding-bottom:7px}
 #lpDialog .lp-play{flex-wrap:wrap;justify-content:center;gap:8px}#lpDialog .lp-play button{min-height:44px;flex:0 1 auto;font-size:15px;padding:9px 12px}
 #lpDialog .lp-bottom-feedback{max-height:28vh;overflow:auto;overflow-wrap:anywhere}#lpDialog .lp-bottom-feedback small{display:block}
 #lpDialog .lp-inline-mic [hidden]{display:none!important}
+
+
+/* Seven-mode BEC lessons. Large touch targets and a single fixed check footer. */
+#lpDialog .lp-seven-card{background:#fff;border:1px solid #dce7e5;border-radius:20px;padding:17px 14px;margin:14px 0;min-width:0}
+#lpDialog .lp-business-picture{display:grid;place-items:center;width:100%;height:clamp(86px,20dvh,148px);background:#e9f2ee;border-radius:16px;font-size:clamp(54px,15vw,78px);line-height:1;margin-bottom:14px}
+#lpDialog .lp-vocab-line{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;min-width:0;line-height:1.5;font-size:clamp(20px,5.5vw,27px);color:#153d36}
+#lpDialog .lp-context-token,#lpDialog .lp-inline-word{font:inherit;color:inherit;background:none;border:0;border-bottom:2px dotted #8aa9a3;padding:5px 1px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;overflow-wrap:anywhere;max-width:100%}
+#lpDialog .lp-context-token{min-height:44px}
+#lpDialog .lp-inline-word{padding:0;display:inline}
+#lpDialog .word-tile,#lpDialog .lp-tile,#lpDialog .lp-context-hint{touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
+#lpDialog .lp-recall-word{font-size:clamp(28px,8vw,40px);font-weight:750;text-align:center;line-height:1.3;padding:22px 2px;overflow-wrap:anywhere}
+#lpDialog .lp-context-meaning,#lpDialog .lp-inline-gloss{padding:12px;background:#e4f4ef;color:#185e50;border-radius:10px;margin:10px 0;overflow-wrap:anywhere;line-height:1.45;font-size:16px}
+#lpDialog .lp-context-meaning[hidden],#lpDialog .lp-inline-gloss[hidden]{display:none}
+#lpDialog .lp-inline-gloss{position:sticky;bottom:0;border:1px solid #96c1b3;z-index:2}
+#lpDialog .lp-mode-row{display:flex;justify-content:flex-end;margin:10px 0}
+#lpDialog .lp-mode-toggle{min-height:44px;border:1px solid #c7ded8;background:#fff;color:#196c5f;border-radius:12px;font-weight:700;padding:8px 12px;font-size:14px}
+#lpDialog .lp-seven-option{display:flex;align-items:center;justify-content:space-between;gap:10px;border:2px solid #d8e4e1;background:#fff;border-radius:14px;min-height:58px;padding:6px 8px 6px 12px;margin:8px 0}
+#lpDialog .lp-seven-option .lp-vocab-line{flex:1;font-size:18px;gap:2px 6px}
+#lpDialog .lp-seven-option.selected{border-color:#217d70;background:#e8f7f2}
+#lpDialog .lp-choice-select{flex:none;white-space:nowrap;border:1px solid #9dbeb6;background:#fff;color:#175f55;border-radius:10px;min-height:44px;padding:6px 11px;font-weight:750}
+#lpDialog .lp-seven-option.selected .lp-choice-select{background:#19766a;color:white;border-color:#19766a}
+#lpDialog .lp-sound-wave{font-size:clamp(27px,8vw,41px);letter-spacing:3px;text-align:center;color:#247cac;padding:18px 0}
+#lpDialog .lp-seven-mic .lp-btn{width:100%;min-height:54px;background:#2583a5;border-color:#2583a5;color:#fff}
+#lpDialog .lp-seven-recognition{font-size:13px;margin:8px 0}
+#lpDialog #lpBody .lp-input{font-size:16px;width:100%;box-sizing:border-box;min-height:48px}
+#lpDialog #lpFoot .lp-primary{min-height:52px}
+#lpDialog .lp-feedback .lp-vocab-line{font-size:18px}
+@media(max-width:640px){#lpDialog{height:100dvh;max-height:100dvh}#lpDialog .lp-shell{min-height:0;padding:12px 15px max(12px,env(safe-area-inset-bottom))}#lpBody{min-height:0;overscroll-behavior:contain}#lpBody h2{font-size:23px;margin:5px 0 10px}#lpDialog .lp-seven-card{padding:12px;margin:10px 0}#lpDialog .lp-seven-option{margin:6px 0}#lpDialog .lp-play button{min-height:44px;font-size:14px;padding:8px 9px}#lpFoot{padding-top:8px} }
